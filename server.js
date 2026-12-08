@@ -1,0 +1,212 @@
+// Arena PVP - servidor online (Node.js + WebSocket)
+// O servidor controla vida, colete, kills, placar, rodadas e tempo.
+const http = require('http'), fs = require('fs'), path = require('path');
+const { WebSocketServer } = require('ws');
+
+const PORT = process.env.PORT || 3000;
+const PUB = path.join(__dirname, 'public');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
+
+const WP = { m4: { dmg: 20, hd: 32, rate: .095 }, scar: { dmg: 27, hd: 40, rate: .14 }, deagle: { dmg: 55, hd: 90, rate: .5 }, knife: { dmg: 35, hd: 35, rate: .45 } };
+const ROUND_TIME = 120, WINS = 3, BETWEEN = 3500, OVER_WAIT = 10000, MAX_PER_TEAM = 4;
+
+const server = http.createServer((req, res) => {
+  if (req.url === '/health') { res.end('ok'); return; }
+  let p = decodeURIComponent(req.url.split('?')[0]);
+  if (p === '/') p = '/index.html';
+  let f = path.join(PUB, path.normalize(p));
+  if (p === '/index.html' && !fs.existsSync(f)) f = path.join(__dirname, 'index.html');
+  if (!f.startsWith(PUB) && f !== path.join(__dirname, 'index.html')) { res.writeHead(403); res.end(); return; }
+  fs.readFile(f, (e, d) => {
+    if (e) { res.writeHead(404); res.end('404'); return; }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.end(d);
+  });
+});
+const wss = new WebSocketServer({ server, maxPayload: 4096 });
+
+const rooms = new Map();
+let nextId = 1;
+const num = (v, lo, hi, d = 0) => (typeof v === 'number' && isFinite(v)) ? Math.max(lo, Math.min(hi, v)) : d;
+const vec = (a, lim) => Array.isArray(a) && a.length === 3 ? a.map(v => num(v, -lim, lim)) : null;
+
+class Room {
+  constructor(code) {
+    this.code = code; this.players = new Map(); this.phase = 'pick';
+    this.sc = [0, 0]; this.tm = ROUND_TIME; this.rn = 0; this.timer = null; this.startT = null; this.pickT = null;
+  }
+  send(p, o) { if (p.ws.readyState === 1) p.ws.send(JSON.stringify(o)); }
+  all(o, except) { const s = JSON.stringify(o); for (const p of this.players.values()) if (p !== except && p.ws.readyState === 1) p.ws.send(s); }
+  list() { return [...this.players.values()]; }
+  roster() { return this.list().map(p => ({ id: p.id, name: p.name, team: p.team, w: p.w, ready: p.ready, k: p.k, d: p.d })); }
+  sendRoster() { this.all({ t: 'roster', players: this.roster() }); }
+  join(ws, name) {
+    const pl = this.list();
+    if (pl.length >= MAX_PER_TEAM * 2) return null;
+    const c = [0, 0]; pl.forEach(p => c[p.team]++);
+    const team = c[0] <= c[1] ? 0 : 1;
+    if (c[team] >= MAX_PER_TEAM) return null;
+    const used = new Set(pl.filter(p => p.team === team).map(p => p.slot));
+    let slot = 0; while (used.has(slot)) slot++;
+    const p = { id: nextId++, ws, name, team, slot, w: 'm4', ready: false, in: false, alive: false, hp: 100, ar: 50, k: 0, d: 0, x: 0, y: 0, z: 0, yw: 0, pt: 0, kn: 0, lastT: Date.now(), lastHit: 0, lastFire: 0, bucket: 60, bt: Date.now(), room: this };
+    this.players.set(p.id, p);
+    this.send(p, { t: 'welcome', id: p.id, team, code: this.code, phase: this.phase, players: this.roster() });
+    this.sendRoster();
+    if (this.phase === 'pick') this.tryStart();
+    return p;
+  }
+  leave(p) {
+    this.players.delete(p.id);
+    if (!this.players.size) { this.stop(); rooms.delete(this.code); return; }
+    this.sendRoster();
+    const c = [0, 0]; this.list().forEach(q => c[q.team]++);
+    if (this.phase !== 'pick' && (!c[0] || !c[1])) { this.resetToPick('Aguardando adversários'); return; }
+    if (this.phase === 'live') { p.alive = false; this.check(); }
+    if (this.phase === 'pick') this.tryStart();
+  }
+  stop() { clearTimeout(this.timer); clearTimeout(this.startT); clearTimeout(this.pickT); }
+  tryStart() {
+    if (this.phase !== 'pick') return;
+    const pl = this.list(), rd = pl.filter(p => p.ready), c = [0, 0];
+    rd.forEach(p => c[p.team]++);
+    clearTimeout(this.startT); this.startT = null;
+    if (!c[0] || !c[1]) return;
+    if (rd.length === pl.length) this.startT = setTimeout(() => this.startMatch(), 1500);
+    else if (!this.pickT) this.pickT = setTimeout(() => { this.pickT = null; if (this.phase === 'pick') this.startMatch(); }, 15000);
+  }
+  startMatch() {
+    clearTimeout(this.pickT); this.pickT = null;
+    const rd = this.list().filter(p => p.ready), c = [0, 0]; rd.forEach(p => c[p.team]++);
+    if (!c[0] || !c[1]) return;
+    this.sc = [0, 0]; this.rn = 0;
+    this.list().forEach(p => { p.k = 0; p.d = 0; });
+    this.all({ t: 'start', players: this.roster() });
+    this.startRound();
+  }
+  startRound() {
+    this.rn++; this.phase = 'live'; this.tm = ROUND_TIME;
+    const sp = {};
+    for (const p of this.players.values()) {
+      p.in = p.ready;
+      if (!p.in) continue;
+      p.alive = true; p.hp = 100; p.ar = 50; p.kn = 0; p.lastT = Date.now();
+      p.x = p.team ? 30 : -30; p.z = -12 + p.slot * 8; p.y = 0; p.yw = p.team ? -Math.PI / 2 : Math.PI / 2; p.pt = .1;
+      sp[p.id] = { x: p.x, z: p.z, yw: p.yw };
+    }
+    this.all({ t: 'round', n: this.rn, sc: this.sc, tm: this.tm, sp });
+    this.sendRoster();
+  }
+  check() {
+    if (this.phase !== 'live') return;
+    const a = [0, 0], t = [0, 0];
+    for (const p of this.players.values()) if (p.in) { t[p.team]++; if (p.alive) a[p.team]++; }
+    if (!t[0] || !t[1]) { this.resetToPick('Aguardando adversários'); return; }
+    if (!a[0] || !a[1]) this.endRound(a[0] ? 0 : a[1] ? 1 : -1);
+  }
+  endRound(w) {
+    if (this.phase !== 'live') return;
+    this.phase = 'between';
+    if (w >= 0) this.sc[w]++;
+    this.all({ t: 'rend', w, sc: this.sc });
+    if (this.sc[0] >= WINS || this.sc[1] >= WINS) {
+      this.phase = 'over';
+      this.timer = setTimeout(() => this.resetToPick(), OVER_WAIT);
+    } else this.timer = setTimeout(() => this.startRound(), BETWEEN);
+  }
+  resetToPick(msg) {
+    this.stop(); this.phase = 'pick'; this.sc = [0, 0];
+    this.list().forEach(p => { p.ready = false; p.in = false; p.alive = false; p.k = 0; p.d = 0; });
+    this.all({ t: 'pick', msg: msg || '' });
+    this.sendRoster();
+  }
+  tick(dt) {
+    if (this.phase !== 'live') return;
+    this.tm -= dt;
+    if (this.tm <= 0) {
+      const a = [0, 0]; for (const p of this.players.values()) if (p.in && p.alive) a[p.team]++;
+      this.endRound(a[0] > a[1] ? 0 : a[1] > a[0] ? 1 : -1); return;
+    }
+    const arr = [];
+    for (const p of this.players.values()) if (p.in && p.alive) arr.push([p.id, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +p.yw.toFixed(3), +p.pt.toFixed(3), p.kn]);
+    this.all({ t: 'snap', p: arr, tm: Math.ceil(this.tm) });
+  }
+  onMsg(p, m) {
+    switch (m.t) {
+      case 'ready': {
+        if (this.phase === 'live' || this.phase === 'between' || this.phase === 'over' || this.phase === 'pick') {
+          p.w = WP[m.w] && m.w !== 'knife' ? m.w : 'm4'; p.ready = true; this.sendRoster();
+          if (this.phase === 'pick') this.tryStart();
+          else this.send(p, { t: 'wait', msg: 'Aguardando a próxima rodada' });
+        }
+        break;
+      }
+      case 'st': {
+        if (this.phase !== 'live' || !p.in || !p.alive) break;
+        const now = Date.now(), dt = Math.max(.02, Math.min(.25, (now - p.lastT) / 1000)); p.lastT = now;
+        let x = num(m.x, -70, 70, p.x), z = num(m.z, -50, 50, p.z);
+        const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), mx = 14 * dt + .6;
+        if (d > mx) { x = p.x + dx / d * mx; z = p.z + dz / d * mx; }
+        p.x = x; p.z = z; p.y = num(m.y, 0, 6, 0); p.yw = num(m.yaw, -10, 10); p.pt = num(m.pt, -1.6, 1.6); p.kn = m.kn ? 1 : 0;
+        break;
+      }
+      case 'fire': {
+        if (this.phase !== 'live' || !p.in || !p.alive || p.kn) break;
+        const now = Date.now(), wp = WP[p.w];
+        if (now - p.lastFire < wp.rate * 600) break;
+        p.lastFire = now;
+        const o = vec(m.o, 90), d = vec(m.d, 1.5);
+        if (o && d) this.all({ t: 'fire', id: p.id, o, d }, p);
+        break;
+      }
+      case 'hit': {
+        if (this.phase !== 'live' || !p.in || !p.alive) break;
+        const v = this.players.get(m.tid);
+        if (!v || !v.in || !v.alive || v.team === p.team) break;
+        const knife = m.kn && p.kn, wp = knife ? WP.knife : WP[p.w], now = Date.now();
+        if (now - p.lastHit < wp.rate * 600) break;
+        const dist = Math.hypot(v.x - p.x, v.z - p.z);
+        if (dist > (knife ? 5 : 140)) break;
+        p.lastHit = now;
+        let amt = knife ? wp.dmg : (m.hd ? wp.hd : wp.dmg);
+        const raw = amt;
+        if (v.ar > 0) { const a = Math.min(v.ar, amt * .5); v.ar -= a; amt -= a; }
+        v.hp -= amt;
+        const out = { t: 'dmg', v: v.id, k: p.id, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: knife ? 1 : 0 };
+        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; p.k++; p.ar = Math.min(100, p.ar + 20); out.hp = 0; out.kar = p.ar; }
+        this.all(out);
+        if (!v.alive) { this.sendRoster(); this.check(); }
+        break;
+      }
+      case 'ping': this.send(p, { t: 'pong', ts: m.ts }); break;
+    }
+  }
+}
+
+setInterval(() => { for (const r of rooms.values()) r.tick(.05); }, 50);
+
+wss.on('connection', ws => {
+  ws.isAlive = true; let pl = null;
+  ws.on('pong', () => { ws.isAlive = true; });
+  ws.on('message', raw => {
+    let m; try { m = JSON.parse(raw); } catch (_) { return; }
+    if (!m || typeof m.t !== 'string') return;
+    if (!pl) {
+      if (m.t !== 'join') return;
+      const name = String(m.name || 'Jogador').replace(/[^\p{L}\p{N} _\-.]/gu, '').trim().slice(0, 14) || 'Jogador';
+      const code = String(m.room || 'GERAL').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'GERAL';
+      let r = rooms.get(code); if (!r) { r = new Room(code); rooms.set(code, r); }
+      pl = r.join(ws, name);
+      if (!pl) { ws.send(JSON.stringify({ t: 'err', m: 'Sala cheia (máximo 4 contra 4)' })); ws.close(); if (!r.players.size) rooms.delete(code); }
+      return;
+    }
+    const now = Date.now(); pl.bucket = Math.min(80, pl.bucket + (now - pl.bt) * .08); pl.bt = now;
+    if (pl.bucket < 1) return; pl.bucket--;
+    pl.room.onMsg(pl, m);
+  });
+  ws.on('close', () => { if (pl) pl.room.leave(pl); });
+  ws.on('error', () => {});
+});
+
+setInterval(() => { wss.clients.forEach(ws => { if (!ws.isAlive) return ws.terminate(); ws.isAlive = false; ws.ping(); }); }, 15000);
+
+server.listen(PORT, () => console.log('Arena PVP online na porta ' + PORT));
