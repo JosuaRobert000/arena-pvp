@@ -152,6 +152,12 @@ class Room {
         break;
       }
       case 'begin': { if (p.id === this.host) this.begin(); break; }
+      case 'stab': {
+        if (this.phase !== 'live' || !p.in || !p.alive || !p.kn) break;
+        const now = Date.now(); if (now - (p.lastStab || 0) < 250) break;
+        p.lastStab = now; this.all({ t: 'stab', id: p.id }, p);
+        break;
+      }
       case 'roll': {
         if (this.phase !== 'live' || !p.in || !p.alive) break;
         const now = Date.now(); if (now < p.rollCd) break;
