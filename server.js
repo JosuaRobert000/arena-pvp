@@ -8,7 +8,7 @@ const PUB = path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
 
 const WP = { m4: { dmg: 20, hd: 32, rate: .095 }, scar: { dmg: 27, hd: 40, rate: .14 }, deagle: { dmg: 55, hd: 90, rate: .5 }, knife: { dmg: 35, hd: 35, rate: .45 } };
-const ROUND_TIME = 120, WINS = 3, BETWEEN = 3500, OVER_WAIT = 10000, MAX_PER_TEAM = 4;
+const ROUND_TIME = 120, WINS = 3, BETWEEN = 3500, OVER_WAIT = 10000, MAX_PER_TEAM = 5;
 
 const server = http.createServer((req, res) => {
   if (req.url === '/health') { res.end('ok'); return; }
@@ -32,14 +32,14 @@ const vec = (a, lim) => Array.isArray(a) && a.length === 3 ? a.map(v => num(v, -
 
 class Room {
   constructor(code) {
-    this.code = code; this.players = new Map(); this.phase = 'pick';
+    this.code = code; this.players = new Map(); this.phase = 'lobby'; this.host = null;
     this.sc = [0, 0]; this.tm = ROUND_TIME; this.rn = 0; this.timer = null; this.startT = null; this.pickT = null;
   }
   send(p, o) { if (p.ws.readyState === 1) p.ws.send(JSON.stringify(o)); }
   all(o, except) { const s = JSON.stringify(o); for (const p of this.players.values()) if (p !== except && p.ws.readyState === 1) p.ws.send(s); }
   list() { return [...this.players.values()]; }
   roster() { return this.list().map(p => ({ id: p.id, name: p.name, team: p.team, w: p.w, ready: p.ready, k: p.k, d: p.d })); }
-  sendRoster() { this.all({ t: 'roster', players: this.roster() }); }
+  sendRoster() { this.all({ t: 'roster', players: this.roster(), host: this.host, phase: this.phase }); }
   join(ws, name) {
     const pl = this.list();
     if (pl.length >= MAX_PER_TEAM * 2) return null;
@@ -48,36 +48,45 @@ class Room {
     if (c[team] >= MAX_PER_TEAM) return null;
     const used = new Set(pl.filter(p => p.team === team).map(p => p.slot));
     let slot = 0; while (used.has(slot)) slot++;
-    const p = { id: nextId++, ws, name, team, slot, w: 'm4', ready: false, in: false, alive: false, hp: 100, ar: 50, k: 0, d: 0, x: 0, y: 0, z: 0, yw: 0, pt: 0, kn: 0, lastT: Date.now(), lastHit: 0, lastFire: 0, bucket: 60, bt: Date.now(), room: this };
+    const p = { id: nextId++, ws, name, team, slot, w: 'm4', ready: false, in: false, alive: false, hp: 100, ar: 50, k: 0, d: 0, rollUntil: 0, rollCd: 0, x: 0, y: 0, z: 0, yw: 0, pt: 0, kn: 0, lastT: Date.now(), lastHit: 0, lastFire: 0, bucket: 60, bt: Date.now(), room: this };
     this.players.set(p.id, p);
-    this.send(p, { t: 'welcome', id: p.id, team, code: this.code, phase: this.phase, players: this.roster() });
+    if (!this.host) this.host = p.id;
+    this.send(p, { t: 'welcome', id: p.id, team, code: this.code, phase: this.phase, host: this.host, players: this.roster() });
     this.sendRoster();
-    if (this.phase === 'pick') this.tryStart();
     return p;
   }
   leave(p) {
     this.players.delete(p.id);
     if (!this.players.size) { this.stop(); rooms.delete(this.code); return; }
+    if (this.host === p.id) this.host = this.list()[0].id;
     this.sendRoster();
     const c = [0, 0]; this.list().forEach(q => c[q.team]++);
-    if (this.phase !== 'pick' && (!c[0] || !c[1])) { this.resetToPick('Aguardando adversários'); return; }
+    if (this.phase !== 'lobby' && (!c[0] || !c[1])) { this.resetToLobby('Aguardando adversários'); return; }
     if (this.phase === 'live') { p.alive = false; this.check(); }
     if (this.phase === 'pick') this.tryStart();
   }
   stop() { clearTimeout(this.timer); clearTimeout(this.startT); clearTimeout(this.pickT); }
   tryStart() {
     if (this.phase !== 'pick') return;
-    const pl = this.list(), rd = pl.filter(p => p.ready), c = [0, 0];
-    rd.forEach(p => c[p.team]++);
     clearTimeout(this.startT); this.startT = null;
-    if (!c[0] || !c[1]) return;
-    if (rd.length === pl.length) this.startT = setTimeout(() => this.startMatch(), 1500);
-    else if (!this.pickT) this.pickT = setTimeout(() => { this.pickT = null; if (this.phase === 'pick') this.startMatch(); }, 15000);
+    const pl = this.list();
+    if (pl.length && pl.every(p => p.ready)) this.startT = setTimeout(() => this.startMatch(), 800);
+  }
+  begin() {
+    if (this.phase !== 'lobby') return;
+    const c = [0, 0]; this.list().forEach(p => c[p.team]++);
+    if (!c[0] || !c[1]) { const h = this.players.get(this.host); if (h) this.send(h, { t: 'wait', msg: 'Precisa de ao menos 1 jogador em cada equipe' }); return; }
+    this.phase = 'pick';
+    this.list().forEach(p => { p.ready = false; });
+    this.all({ t: 'pickstart' });
+    this.sendRoster();
+    clearTimeout(this.pickT);
+    this.pickT = setTimeout(() => { this.pickT = null; if (this.phase === 'pick') this.startMatch(); }, 12000);
   }
   startMatch() {
     clearTimeout(this.pickT); this.pickT = null;
     const rd = this.list().filter(p => p.ready), c = [0, 0]; rd.forEach(p => c[p.team]++);
-    if (!c[0] || !c[1]) return;
+    if (!c[0] || !c[1]) { this.resetToLobby('Aguardando adversários'); return; }
     this.sc = [0, 0]; this.rn = 0;
     this.list().forEach(p => { p.k = 0; p.d = 0; });
     this.all({ t: 'start', players: this.roster() });
@@ -90,7 +99,7 @@ class Room {
       p.in = p.ready;
       if (!p.in) continue;
       p.alive = true; p.hp = 100; p.ar = 50; p.kn = 0; p.lastT = Date.now();
-      p.x = p.team ? 30 : -30; p.z = -12 + p.slot * 8; p.y = 0; p.yw = p.team ? -Math.PI / 2 : Math.PI / 2; p.pt = .1;
+      p.x = p.team ? 30 : -30; p.z = -16 + p.slot * 8; p.y = 0; p.yw = p.team ? -Math.PI / 2 : Math.PI / 2; p.pt = .1;
       sp[p.id] = { x: p.x, z: p.z, yw: p.yw };
     }
     this.all({ t: 'round', n: this.rn, sc: this.sc, tm: this.tm, sp });
@@ -100,7 +109,7 @@ class Room {
     if (this.phase !== 'live') return;
     const a = [0, 0], t = [0, 0];
     for (const p of this.players.values()) if (p.in) { t[p.team]++; if (p.alive) a[p.team]++; }
-    if (!t[0] || !t[1]) { this.resetToPick('Aguardando adversários'); return; }
+    if (!t[0] || !t[1]) { this.resetToLobby('Aguardando adversários'); return; }
     if (!a[0] || !a[1]) this.endRound(a[0] ? 0 : a[1] ? 1 : -1);
   }
   endRound(w) {
@@ -110,13 +119,13 @@ class Room {
     this.all({ t: 'rend', w, sc: this.sc });
     if (this.sc[0] >= WINS || this.sc[1] >= WINS) {
       this.phase = 'over';
-      this.timer = setTimeout(() => this.resetToPick(), OVER_WAIT);
+      this.timer = setTimeout(() => this.resetToLobby(), OVER_WAIT);
     } else this.timer = setTimeout(() => this.startRound(), BETWEEN);
   }
-  resetToPick(msg) {
-    this.stop(); this.phase = 'pick'; this.sc = [0, 0];
+  resetToLobby(msg) {
+    this.stop(); this.phase = 'lobby'; this.sc = [0, 0];
     this.list().forEach(p => { p.ready = false; p.in = false; p.alive = false; p.k = 0; p.d = 0; });
-    this.all({ t: 'pick', msg: msg || '' });
+    this.all({ t: 'lobby', msg: msg || '' });
     this.sendRoster();
   }
   tick(dt) {
@@ -132,8 +141,26 @@ class Room {
   }
   onMsg(p, m) {
     switch (m.t) {
+      case 'team': {
+        const nt = m.team === 1 ? 1 : 0;
+        if (p.in || p.team === nt) break;
+        if (this.phase === 'pick' || (this.phase !== 'lobby' && p.ready)) break;
+        const mates = this.list().filter(q => q.team === nt);
+        if (mates.length >= MAX_PER_TEAM) { this.send(p, { t: 'wait', msg: 'Equipe cheia (máximo 5)' }); break; }
+        const used = new Set(mates.map(q => q.slot)); let slot = 0; while (used.has(slot)) slot++;
+        p.team = nt; p.slot = slot; this.sendRoster();
+        break;
+      }
+      case 'begin': { if (p.id === this.host) this.begin(); break; }
+      case 'roll': {
+        if (this.phase !== 'live' || !p.in || !p.alive) break;
+        const now = Date.now(); if (now < p.rollCd) break;
+        p.rollCd = now + 1000; p.rollUntil = now + 650;
+        this.all({ t: 'roll', id: p.id, rh: num(m.rh, -10, 10) }, p);
+        break;
+      }
       case 'ready': {
-        if (this.phase === 'live' || this.phase === 'between' || this.phase === 'over' || this.phase === 'pick') {
+        if (this.phase !== 'lobby') {
           p.w = WP[m.w] && m.w !== 'knife' ? m.w : 'm4'; p.ready = true; this.sendRoster();
           if (this.phase === 'pick') this.tryStart();
           else this.send(p, { t: 'wait', msg: 'Aguardando a próxima rodada' });
@@ -168,6 +195,7 @@ class Room {
         if (dist > (knife ? 5 : 140)) break;
         p.lastHit = now;
         let amt = knife ? wp.dmg : (m.hd ? wp.hd : wp.dmg);
+        if (now < v.rollUntil) amt *= .3;
         const raw = amt;
         if (v.ar > 0) { const a = Math.min(v.ar, amt * .5); v.ar -= a; amt -= a; }
         v.hp -= amt;
@@ -196,7 +224,7 @@ wss.on('connection', ws => {
       const code = String(m.room || 'GERAL').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'GERAL';
       let r = rooms.get(code); if (!r) { r = new Room(code); rooms.set(code, r); }
       pl = r.join(ws, name);
-      if (!pl) { ws.send(JSON.stringify({ t: 'err', m: 'Sala cheia (máximo 4 contra 4)' })); ws.close(); if (!r.players.size) rooms.delete(code); }
+      if (!pl) { ws.send(JSON.stringify({ t: 'err', m: 'Sala cheia (máximo 5 contra 5)' })); ws.close(); if (!r.players.size) rooms.delete(code); }
       return;
     }
     const now = Date.now(); pl.bucket = Math.min(80, pl.bucket + (now - pl.bt) * .08); pl.bt = now;

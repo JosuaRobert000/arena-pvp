@@ -544,7 +544,7 @@ function fxUpdate(dt){
  for(let i=SHL.length-1;i>=0;i--){const s=SHL[i];s.t+=dt;s.vy-=14*dt;s.m.position.x+=s.vx*dt;s.m.position.y+=s.vy*dt;s.m.position.z+=s.vz*dt;s.m.rotation.x+=s.rx*dt;s.m.rotation.z+=s.rz*dt;if(s.m.position.y<.02){s.m.position.y=.02;if(s.vy<-.8){s.vy=-s.vy*.35;s.vx*=.6;s.vz*=.6;s.rx*=.5;s.rz*=.5;if(s.p&&!s.b&&AC){s.b=1;nse(AC.currentTime,.04,'bandpass',6000,6,.12)}}else{s.vy=0;s.vx*=.8;s.vz*=.8;s.rx=s.rz=0}}if(s.t>2.2){S.remove(s.m);SHL.splice(i,1)}}
  for(let i=DEC.length-1;i>=0;i--){const d=DEC[i];d.t+=dt;if(d.t>8){S.remove(d.d);d.d.material.dispose();DEC.splice(i,1)}else if(d.t>6)d.d.material.opacity=(8-d.t)/2}
  for(let i=DROPS.length-1;i>=0;i--){const d=DROPS[i];d.t+=dt;d.vy-=11*dt;d.g.position.x+=d.vx*dt;d.g.position.y+=d.vy*dt;d.g.position.z+=d.vz*dt;d.g.rotation.x+=d.rx*dt;d.g.rotation.z+=d.rz*dt;if(d.g.position.y<.08){d.g.position.y=.08;if(d.vy<-1){d.vy=-d.vy*.3;d.vx*=.6;d.vz*=.6}else{d.vy=0;d.vx*=.85;d.vz*=.85;d.rx=d.rz=0}}if(d.t>3){S.remove(d.g);DROPS.splice(i,1)}}}
-for(let i=0;i<8;i++){const t=i%2;E.push({team:t,k:0,sl:i>>1,m:mk3(t),p:i==0,name:i?'Bot '+(400+Math.floor(Math.random()*500)):'Você',x:0,y:0,z:0,vy:0,yaw:0,hp:100,ar:50,alive:true,cd:0,sw:0,sd:1,stk:0,lt:0,lx:0,lz:0,seen:0,ammo:30,rel:0,px:0,pz:0,sp:0,ph:0,kick:0,w:W[0]})}
+for(let i=0;i<10;i++){const t=i%2;E.push({team:t,k:0,sl:i>>1,m:mk3(t),p:i==0,name:i?'Bot '+(400+Math.floor(Math.random()*500)):'Você',x:0,y:0,z:0,vy:0,yaw:0,hp:100,ar:50,alive:true,cd:0,sw:0,sd:1,stk:0,lt:0,lx:0,lz:0,seen:0,ammo:30,rel:0,px:0,pz:0,sp:0,ph:0,kick:0,w:W[0]})}
 // jogador é o índice 0 (equipe 0); ordenar para 4 por equipe
 const P=E[0];let yaw=Math.PI/2,pitch=.1;
 E.forEach(e=>{const d=document.createElement('div');d.className='nt'+(e.team?' e':'')+(e.p?' me':'');d.innerHTML=(e.team||e.p?'':'<em>BOT '+e.name.slice(4)+'</em><s>◆</s>')+'<span>'+e.name+'</span><i><u></u></i>';document.body.appendChild(d);setGun(e,W[0]);e.nt=d;e.ntu=d.querySelector('u');if(!e.team&&!e.p){const n=document.createElement('div');n.className='ni';n.innerHTML='<b>BOT '+e.name.slice(4)+'</b><span></span>';document.body.appendChild(n);e.ni=n}});
@@ -748,35 +748,74 @@ const st=document.createElement('style');st.textContent='.b svg{width:58%;height
 #lob button{font:inherit;font-weight:800;font-size:18px;padding:13px;border-radius:10px;border:0;cursor:pointer;background:linear-gradient(100deg,#1038d8,#19c3ff);color:#fff;box-shadow:0 0 16px #2d7bffaa}
 #lob button.s{background:#1a1f4a;box-shadow:none;font-size:14px;font-weight:700;color:#9aa4d6}
 #lbs{min-height:20px;color:#ff6b7d;font-size:14px}
+#tsel{position:fixed;inset:0;z-index:9500;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 20%,#1a2a7a,#060a22 75%);font-family:'Chakra Petch','Oxanium',system-ui,sans-serif;color:#fff}
+#tsel .tbx{width:min(96vw,640px);max-height:96vh;overflow:auto;display:flex;flex-direction:column;gap:12px;text-align:center;padding:10px}
+#tsel h2{margin:0;font-size:30px;font-style:italic;letter-spacing:.08em;text-shadow:0 0 14px #2d7bff}
+#tsel .tcols{display:flex;gap:12px}
+#tsel .tc{flex:1;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:190px}
+#tsel .tc.b{background:linear-gradient(180deg,#1038d8aa,#0b1030cc);border:2px solid #19c3ff}
+#tsel .tc.r{background:linear-gradient(180deg,#a00f2eaa,#2a0510cc);border:2px solid #ff3d57}
+#tsel h3{margin:0;font-size:18px;letter-spacing:.1em}
+#tsel ul{list-style:none;margin:0;padding:0;flex:1;display:flex;flex-direction:column;gap:4px;text-align:left}
+#tsel li{background:#0006;border-radius:8px;padding:6px 10px;font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tsel li.me{outline:2px solid #ffd23f}#tsel li b{color:#ffd23f}
+#tsel button{font:inherit;font-weight:800;font-size:16px;padding:11px;border-radius:10px;border:0;cursor:pointer;color:#fff}
+#tsel .tc.b button{background:linear-gradient(100deg,#1038d8,#19c3ff)}#tsel .tc.r button{background:linear-gradient(100deg,#a00f2e,#ff3d57)}
+#tsel button:disabled{opacity:.45;cursor:default}
+#tstart{background:linear-gradient(100deg,#e0a800,#ffd23f)!important;color:#1a1200!important;font-size:19px!important}
+#tmsg{color:#c3cbff;font-size:14px;min-height:20px}
+body.rt #top .pn:not(.e):not(.c){background:linear-gradient(100deg,#a00f2e,#e0183c 70%,#ff3d57)!important;border-top-color:#ff3d57!important}
+body.rt #top .pn.e{background:linear-gradient(260deg,#1038d8,#2a6bff 70%,#19c3ff)!important;border-top-color:#19c3ff!important}
+body.rt #top .sl{background:#ff3d57}body.rt #top #al1 .sl{background:#19c3ff}body.rt #top .sl.me{background:#ffd23f}body.rt #top .sl.x{background:#2a2f4d}
 #wt{position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;background:#050820d9;color:#fff;font:700 22px 'Chakra Petch','Oxanium',sans-serif;text-align:center;padding:24px}
 #png{position:fixed;left:8px;bottom:6px;z-index:60;font:700 11px system-ui,sans-serif;color:#9fd2ff;pointer-events:none;opacity:.8}
-</style><div id="lob"><div class="lbx"><h1>ARENA PVP</h1><p>ONLINE</p><input id="lbn" placeholder="Seu nome" maxlength="14" autocomplete="off"><input id="lbr" placeholder="Código da sala (ex: AMIGOS)" maxlength="8" autocomplete="off"><button id="lbg">ENTRAR NA PARTIDA</button><button id="lbo" class="s">Jogar offline contra bots</button><div id="lbs"></div></div></div><div id="wt"></div><div id="png"></div>
+</style><div id="lob"><div class="lbx"><h1>ARENA PVP</h1><p>ONLINE</p><input id="lbn" placeholder="Seu nome" maxlength="14" autocomplete="off"><input id="lbr" placeholder="Código da sala (ex: AMIGOS)" maxlength="8" autocomplete="off"><button id="lbg">ENTRAR NA PARTIDA</button><button id="lbo" class="s">Jogar offline contra bots</button><div id="lbs"></div></div></div><div id="tsel"><div class="tbx"><h2 id="tcode">SALA</h2><div class="tcols"><div class="tc b"><h3>EQUIPE AZUL <span id="tnb">0/5</span></h3><ul id="tlb"></ul><button id="tjb">ENTRAR</button></div><div class="tc r"><h3>EQUIPE VERMELHA <span id="tnr">0/5</span></h3><ul id="tlr"></ul><button id="tjr">ENTRAR</button></div></div><div id="tmsg"></div><button id="tstart" style="display:none">INICIAR PARTIDA</button></div></div><div id="wt"></div><div id="png"></div>
 <script>
 /* ===== MODO ONLINE ===== */
 (function(){
 const Q=new URLSearchParams(location.search);
-let ws=null,me=null,myTeam=0,pingT=null,stT=null;
+let ws=null,me=null,myTeam=0,hostId=null,roomCode='',pingT=null,stT=null,rosterData=[],prevRoll=false;
 window.NET=false;
 const ent=id=>id===me?P:E.find(e=>e.nid===id);
 const rel=t=>t===myTeam?0:1;
 const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
-const lob=document.getElementById('lob'),wt=document.getElementById('wt'),png=document.getElementById('png'),lbs=document.getElementById('lbs');
+const lob=document.getElementById('lob'),wt=document.getElementById('wt'),png=document.getElementById('png'),lbs=document.getElementById('lbs'),tsel=document.getElementById('tsel');
 const status=t=>{lbs.textContent=t||''};
 const showWait=t=>{wt.textContent=t;wt.style.display='flex'};
 try{document.getElementById('lbn').value=localStorage.getItem('pvpn')||'';document.getElementById('lbr').value=localStorage.getItem('pvpr')||''}catch(e){}
 document.getElementById('ov').style.display='none';
 
+/* ---------- sala (escolha de equipe) ---------- */
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function renderLobby(){
+ const teams=[[],[]];rosterData.forEach(p=>teams[p.team].push(p));
+ for(let t=0;t<2;t++){
+  document.getElementById(t?'tlr':'tlb').innerHTML=teams[t].map(p=>'<li'+(p.id===me?' class="me"':'')+'>'+esc(p.name)+(p.id===hostId?' <b>★</b>':'')+'</li>').join('');
+  document.getElementById(t?'tnr':'tnb').textContent=teams[t].length+'/5';
+  const b=document.getElementById(t?'tjr':'tjb');b.disabled=(myTeam===t)||teams[t].length>=5;b.textContent=myTeam===t?'VOCÊ ESTÁ AQUI':(teams[t].length>=5?'EQUIPE CHEIA':'ENTRAR');
+ }
+ document.getElementById('tcode').textContent='SALA '+roomCode;
+ const st=document.getElementById('tstart'),isHost=me===hostId,ok=teams[0].length>0&&teams[1].length>0;
+ st.style.display=isHost?'block':'none';st.disabled=!ok;
+ document.getElementById('tmsg').textContent=isHost?(ok?'Você é o dono da sala. Inicie quando quiser.':'Precisa de ao menos 1 jogador em cada equipe.'):'Aguardando o dono da sala iniciar...';
+}
+function showLobby(){tsel.style.display='flex';renderLobby()}
+document.getElementById('tjb').onclick=()=>send({t:'team',team:0});
+document.getElementById('tjr').onclick=()=>send({t:'team',team:1});
+document.getElementById('tstart').onclick=()=>send({t:'begin'});
+
 function setTag(e){const n=e.nt;if(!n)return;const sp=n.querySelector('span');if(sp)sp.textContent=e.name;const em=n.querySelector('em');if(em)em.remove();const s=n.querySelector('s');if(s)s.remove();if(e.ni){const b=e.ni.querySelector('b');if(b)b.textContent=e.name}}
 function off(e){e.nid=null;e.net=false;e.off=true;e.alive=false;e.m.visible=false}
-function applyRoster(list){
+function applyRoster(list,host){
+ rosterData=list;if(host!=null)hostId=host;
+ const me0=list.find(p=>p.id===me);if(me0){myTeam=me0.team;P.k=me0.k;P.d=me0.d}
+ document.body.classList.toggle('rt',myTeam===1);
  const ids=new Set(list.map(p=>p.id));
  E.forEach(e=>{if(!e.p&&e.nid&&!ids.has(e.nid))off(e)});
  for(const p of list){
-  if(p.id===me){myTeam=p.team;P.k=p.k;P.d=p.d;continue}
- }
- for(const p of list){
   if(p.id===me)continue;
   let e=E.find(x=>x.nid===p.id);
+  if(e&&e.team!==rel(p.team)){off(e);e=null}
   if(!e){e=E.find(x=>!x.p&&!x.nid&&x.team===rel(p.team));if(!e)continue;e.nid=p.id;e.net=true;e._i=0;e._t=null;e.off=false;e.alive=false;e.m.visible=false}
   e.name=p.name;e.k=p.k;e.d=p.d;e.off=false;
   const w=W.find(w=>w.id===p.w);if(w&&e.w!==w)setGun(e,w);
@@ -784,12 +823,15 @@ function applyRoster(list){
  }
  E.forEach(e=>{if(!e.p&&!e.nid){e.off=true;e.alive=false;e.m.visible=false}});
  hud();
+ if(tsel.style.display==='flex')renderLobby();
 }
-window.netGoPick=function(){audio();resetOv();sc[0]=sc[1]=0;$('ov').style.display='none';wt.style.display='none';E.forEach(e=>{e.k=0;e.d=0;spawn(e)});yaw=Math.PI/2;pitch=.1;phase='pick';pt=10;$('pkt').textContent=10;showPick()};
+window.netGoPick=function(){audio();resetOv();sc[0]=sc[1]=0;$('ov').style.display='none';wt.style.display='none';tsel.style.display='none';E.forEach(e=>{e.k=0;e.d=0;spawn(e)});yaw=Math.PI/2;pitch=.1;phase='pick';pt=10;$('pkt').textContent=10;showPick()};
+function toLobby(){resetOv();sc[0]=sc[1]=0;$('ov').style.display='none';$('pk').style.display='none';wt.style.display='none';E.forEach(e=>{e.k=0;e.d=0;spawn(e)});phase='pick';pt=1e9;showLobby()}
 window.netReady=function(){$('pk').style.display='none';setGun(P,W[sel]);pt=1e9;send({t:'ready',w:W[sel].id});showWait('Aguardando jogadores...')};
 window.netAgain=function(){showWait('Voltando para a sala...')};
 window.netHit=function(e,amt,k){if(k===P&&e.net&&e.alive)send({t:'hit',tid:e.nid,hd:(!window.KN&&amt===P.w.hd)?1:0,kn:window.KN?1:0})};
 window.netRemote=function(e,dt){
+ if(e.rl2>0)e.rl2-=dt;
  const t=e._t;if(!t)return;
  if(!e._i){e._i=1;e.x=t[0];e.y=t[1];e.z=t[2];e.yaw=t[3]}
  const k=Math.min(1,dt*14);e.x+=(t[0]-e.x)*k;e.z+=(t[2]-e.z)*k;e.y=t[1];e.vy=0;
@@ -801,12 +843,14 @@ fxShot=function(e,q,o,d){_fx(e,q,o,d);if(window.NET&&e===P)send({t:'fire',o:[+o[
 function on(m){
  switch(m.t){
   case 'welcome':
-   me=m.id;myTeam=m.team;window.NET=true;lob.style.display='none';
-   applyRoster(m.players);netGoPick();
-   if(m.phase!=='pick')showWait('Partida em andamento: escolha a arma e entre na próxima rodada');
-   if(m.phase!=='pick')wt.style.display='none';
+   me=m.id;myTeam=m.team;roomCode=m.code;window.NET=true;lob.style.display='none';
+   applyRoster(m.players,m.host);
+   if(m.phase==='lobby'){toLobby()}
+   else{netGoPick();showWait('Partida em andamento: escolha a arma e entre na próxima rodada');setTimeout(()=>{if(phase=='pick')wt.style.display='none'},2500)}
    break;
-  case 'roster':applyRoster(m.players);break;
+  case 'roster':applyRoster(m.players,m.host);break;
+  case 'pickstart':netGoPick();break;
+  case 'lobby':toLobby();if(m.msg)document.getElementById('tmsg').textContent=m.msg;break;
   case 'start':
    E.forEach(e=>{if(e.nid){const p=m.players.find(x=>x.id===e.nid),w=p&&W.find(w=>w.id===p.w);if(w)setGun(e,w)}});
    break;
@@ -818,13 +862,14 @@ function on(m){
    });
    sc[0]=m.sc[myTeam];sc[1]=m.sc[1-myTeam];
    if(!sp[me]){showWait('Aguardando a próxima rodada');break}
-   wt.style.display='none';$('pk').style.display='none';
+   wt.style.display='none';$('pk').style.display='none';tsel.style.display='none';
    newRound();tm=m.tm;
    break}
   case 'snap':
    for(const a of m.p){const e=ent(a[0]);if(e&&e!==P){e._t=[a[1],a[2],a[3],a[4],a[5]];e.kn=!!a[6]}}
    if(m.tm!=null&&phase=='live')tm=m.tm;
    break;
+  case 'roll':{const e=ent(m.id);if(e&&e!==P&&e.alive){e.rl2=.65;e.rh=m.rh;e.rdx=Math.sin(m.rh);e.rdz=Math.cos(m.rh)}break}
   case 'fire':{
    const e=ent(m.id);if(!e||e===P||!e.alive)break;
    e.kick=.25;const o=m.o,d=m.d,q=ray(o[0],o[1],o[2],d[0],d[1],d[2],e.team,100);
@@ -843,8 +888,9 @@ function on(m){
   case 'rend':
    sc[0]=m.sc[myTeam];sc[1]=m.sc[1-myTeam];if(m.w>=0)sc[rel(m.w)]--;
    endRound(m.w<0?-1:rel(m.w));bt=1e9;break;
-  case 'pick':netGoPick();if(m.msg)showWait(m.msg),setTimeout(()=>{if(phase=='pick')wt.style.display='none'},1800);break;
-  case 'wait':showWait(m.msg);break;
+  case 'wait':
+   if(tsel.style.display==='flex')document.getElementById('tmsg').textContent=m.msg;else showWait(m.msg);
+   break;
   case 'pong':png.textContent=(Date.now()-m.ts)+' ms';break;
   case 'err':status(m.m);break;
  }
@@ -855,9 +901,13 @@ function connect(name,room){
  try{ws=new WebSocket(url)}catch(e){status('Endereço do servidor inválido');return}
  ws.onopen=()=>send({t:'join',name,room});
  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}on(m)};
- ws.onclose=()=>{if(window.NET){window.NET=false;showWait('Conexão perdida. Toque para recarregar.');wt.onclick=()=>location.reload()}else status('Não foi possível conectar ao servidor')};
+ ws.onclose=()=>{if(window.NET){window.NET=false;tsel.style.display='none';showWait('Conexão perdida. Toque para recarregar.');wt.onclick=()=>location.reload()}else status('Não foi possível conectar ao servidor')};
  clearInterval(pingT);pingT=setInterval(()=>send({t:'ping',ts:Date.now()}),2000);
- clearInterval(stT);stT=setInterval(()=>{if(!window.NET||phase!='live'||!P.alive)return;send({t:'st',x:+P.x.toFixed(2),y:+P.y.toFixed(2),z:+P.z.toFixed(2),yaw:+yaw.toFixed(3),pt:+pitch.toFixed(3),kn:window.KN?1:0})},50);
+ clearInterval(stT);stT=setInterval(()=>{
+  if(!window.NET||phase!='live'||!P.alive)return;
+  const r=P.rl2>0;if(r&&!prevRoll)send({t:'roll',rh:+(P.rh||0).toFixed(3)});prevRoll=r;
+  send({t:'st',x:+P.x.toFixed(2),y:+P.y.toFixed(2),z:+P.z.toFixed(2),yaw:+yaw.toFixed(3),pt:+pitch.toFixed(3),kn:window.KN?1:0});
+ },50);
 }
 document.getElementById('lbg').onclick=()=>{
  const n=document.getElementById('lbn').value.trim()||'Jogador',r=document.getElementById('lbr').value.trim()||'GERAL';
