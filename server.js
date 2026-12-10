@@ -7,7 +7,7 @@ const PORT = process.env.PORT || 3000;
 const PUB = path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
 
-const WP = { m4: { dmg: 20, hd: 32, rate: .095 }, scar: { dmg: 27, hd: 40, rate: .14 }, deagle: { dmg: 55, hd: 90, rate: .5 }, knife: { dmg: 35, hd: 35, rate: .45 } };
+const WP = { m4: { dmg: 20, hd: 31, rate: .092 }, scar: { dmg: 28, hd: 42, rate: .15 }, deagle: { dmg: 52, hd: 95, rate: .45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
 const ROUND_TIME = 120, WINS = 3, BETWEEN = 3500, OVER_WAIT = 10000, MAX_PER_TEAM = 5;
 
 const server = http.createServer((req, res) => {
