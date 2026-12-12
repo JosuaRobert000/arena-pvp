@@ -370,7 +370,7 @@ body.rt #top#top .pn.e{background:linear-gradient(180deg,#3d7bff 0%,#1a47e0 38%,
 #shm .spx_ button{width:100%;margin-top:8px;padding:.85em;border:0;border-radius:8px;font-weight:800;cursor:pointer;background:#ffd23f;color:#1a1200}
 #shm .spx_ button.sg_{background:#16a34a;color:#fff}#shm .spx_ button.sd_{background:#2a3260;color:#c3c9e6}
 #shm .spx_ p{font-size:.8em;color:#c3c9e6;margin:.5em 0}
-#shtoast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:10003;background:#16a34a;color:#fff;padding:.8em 1.2em;border-radius:10px;font:700 14px system-ui;display:none}</style></head><body>
+#shtoast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483001;background:#16a34a;color:#fff;padding:.8em 1.2em;border-radius:10px;font:700 14px system-ui;display:none}</style></head><body>
 <canvas id="c"></canvas>
 <div id="cx" class="h"></div><div id="dm" class="h"></div>
 <div id="top" class="h"><div class="pn"><div><small class="nm">00</small><div class="ds" id="ds0"><i></i><i></i><i></i><i></i><i></i></div></div><b id="s0">0</b></div><div class="pn c" id="tmc"><span id="tm">2:00</span><small id="rn">RODADA 1</small></div><div class="pn e"><b id="s1">0</b><div style="text-align:right"><small class="nm">01</small><div class="ds" id="ds1" style="justify-content:flex-end"><i></i><i></i><i></i><i></i><i></i></div></div></div><div id="al0" class="sls"></div><div id="al1" class="sls"></div></div><div id="da" class="h"></div><div id="rl" class="h">RECARREGANDO</div>
@@ -1564,7 +1564,7 @@ h1.lxh .c::before{background:linear-gradient(#2dd8ff,#2dd8ff);-webkit-background
 #lxtip{font-size:.8em;color:#aebbe0;letter-spacing:.08em;min-height:1.3em;transition:opacity .5s;text-shadow:0 1px 3px #000}
 #lob #rl{margin:0;width:100%}#lob #rll{max-height:clamp(3.2em,15vh,9em)}
 @media (max-aspect-ratio:1/1){#lob .vsbox.lx{height:auto;max-height:98vh;overflow:auto}.lx-grid{grid-template-columns:1fr}.lx-mid{order:-1}.lx-tiles,#lob .lxsilw{display:none}.lx-ch{top:0}#lob h1.lxh{font-size:min(10vw,52px)}.lx-top{flex-wrap:wrap}}
-</style><div class="vsbox lx"><div class="lx-top"><div class="pvtag">ONLINE · 5 CONTRA 5 · v90</div><div class="sn" id="lxseason"></div></div>
+</style><div class="vsbox lx"><div class="lx-top"><div class="pvtag">ONLINE · 5 CONTRA 5 · v92</div><div class="sn" id="lxseason"></div></div>
 <div class="lx-grid"><div class="lx-col L"><label>JOGADOR</label><div class="pvf vb"><input id="lbn" placeholder="SEU NOME" maxlength="14" autocomplete="off"></div><div class="lx-card" id="lxacc"></div><div class="lx-tiles"><div><b>5 × 5</b><span>MODO</span></div><div><b>9</b><span>RODADAS · 1º A 5</span></div><div><b>2:00</b><span>POR RODADA</span></div><div><b>5</b><span>ARMAS</span></div></div></div>
 <div class="lx-mid"><svg class="lx-ch" viewBox="0 0 200 200"><g fill="none" stroke="#fff" stroke-width="1.5"><circle cx="100" cy="100" r="74"/><circle cx="100" cy="100" r="52" stroke-dasharray="4 8"/><circle cx="100" cy="100" r="6"/></g><g stroke="#ffd23f" stroke-width="3"><path d="M100 4v34M100 162v34M4 100h34M162 100h34"/></g></svg>
 <h1 class="lxh"><span class="a">ARENA</span><span class="c" data-t="CRÍTICA">CRÍTICA</span></h1><div class="lx-sub">TIRO TÁTICO · MULTIPLAYER</div><div class="vsm">VS<i class="a"></i><i class="c"></i></div><button id="lbg">ENTRAR NA ARENA</button><button id="rkb" type="button">🏆 RANQUEADO</button><button id="shopb" type="button">🛒 LOJA</button><button id="lbo">Jogar offline contra bots</button><button id="pwab" type="button" style="display:none">📲 INSTALAR APP</button><div id="lbs"></div></div>
@@ -2031,6 +2031,7 @@ let lt=0;function loop(t){requestAnimationFrame(loop);if(T.style.display===''||T
  P.forEach((p,i)=>{p.ph+=dt*2;p.x+=(p.vx+Math.sin(p.ph)*8)*dt;p.y+=p.vy*dt;let al=p.a;if(p.k==='e'){p.l+=dt;al=p.a*Math.max(0,1-p.l/p.life)*(.6+.4*Math.sin(p.ph*4));if(p.l>p.life||p.y<-10){Object.assign(p,mk(i));return}}else{al=p.a*(.5+.5*Math.sin(p.ph));if(p.y<-5){p.y=H+5;p.x=Math.random()*W}if(p.x<-5)p.x=W+5;if(p.x>W+5)p.x=-5}
   cx.globalAlpha=al;cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,p.r,0,6.283);cx.fill();cx.globalAlpha=al*.25;cx.beginPath();cx.arc(p.x,p.y,p.r*3,0,6.283);cx.fill()});cx.globalAlpha=1;cx.globalCompositeOperation='source-over'}
 requestAnimationFrame(loop)})();</script><div id="shm"><div class="sw_"><button class="sx_" id="shx" type="button">✕</button><h2>🛒 LOJA</h2><div class="stb_" id="shtb"></div><div id="shb"></div><div class="spx_" id="shpx"><div id="shpc"></div></div></div></div><div id="shtoast"></div>
+<script>window.__errs=[];window.addEventListener("error",function(e){window.__errs.push(String(e.message||e).slice(0,140))});</script>
 <script>(function(){
 /* ===== cosméticos (visual) ===== */
 const SKM={};
@@ -2083,7 +2084,7 @@ window.cosApply=function(e){if(!e||!e.m)return;if(e._skt!==void 0&&window.netSki
 /* ===== loja (interface) ===== */
 const $=id=>document.getElementById(id),M=$('shm');
 const url=()=>{const q=new URLSearchParams(location.search).get('server');return q||((location.protocol==='https:'?'wss://':'ws://')+location.host)};
-function req(m,cb){let w,done=false;const fin=r=>{if(done)return;done=true;try{w.close()}catch(e){}cb(r)};try{w=new WebSocket(url())}catch(e){return cb(null)}w.onopen=()=>w.send(JSON.stringify(m));w.onmessage=e=>{try{fin(JSON.parse(e.data))}catch(_){fin(null)}};w.onerror=()=>fin(null);setTimeout(()=>fin(null),9000)}
+function req(m,cb){let w,done=false;const fin=r=>{if(done)return;done=true;try{w.close()}catch(e){}cb(r)};try{w=new WebSocket(url())}catch(e){return cb(null)}w.onopen=()=>w.send(JSON.stringify(m));w.onmessage=e=>{try{fin(JSON.parse(e.data))}catch(_){fin(null)}};w.onerror=()=>fin(null);setTimeout(()=>fin(null),25000)}
 const brl=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
 const RC={'RARO':'#3b9cff','ÉPICO':'#b66bff','LENDÁRIO':'#ffb020'},EM={s:'🪖',w:'🔫',a:'✨'},AE={w_dragao:'🐉',w_dragao_de:'🐉',w_dragao_g3:'🐉',w_dragao_fal:'🐉',a_aureola:'😇',a_coroa:'👑',a_oculos:'🕶️',a_chifres:'😈',a_mochila:'🎒',a_asas:'🪽'};
 const CC={w_dragao:'#2a8bff',w_dragao_de:'#2a8bff',w_dragao_g3:'#2a8bff',w_dragao_fal:'#2a8bff',s_neon:'#19f0ff',s_sombra:'#4a4f5a',s_gelo:'#bfe8ff',s_lava:'#ff6a2a',s_ouro:'#ffc93a',w_carbono:'#3a3d44',w_neon:'#18d6ff',w_gelo:'#aee4ff',w_sangue:'#c01818',w_ouro:'#e0b030'};
@@ -2091,12 +2092,12 @@ let st=null,tab='s',msg='',poll=null,seen=null;
 const TN={s:'PERSONAGENS',w:'ARMAS',a:'ACESSÓRIOS'};
 function toast(t){const e=$('shtoast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',3500)}
 function tok(){return window.PVPTOK||''}
-function load(cb){if(!tok()){st=null;draw();return}req({t:'shop',tok:tok()},r=>{if(r&&r.t==='shop')gotState(r);else if(r&&r.t==='autherr'){st=null;msg=r.m;draw()}else{msg='Sem conexão com o servidor';draw()}if(cb)cb()})}
+function load(cb){if(!tok()){st=null;draw();return}req({t:'shop',tok:tok()},r=>{if(r&&r.t==='shop')gotState(r);else if(r&&r.t==='autherr'){st=null;msg=r.m;draw()}else{msg='Sem conexão com o servidor. Se ele estava dormindo, espere 1 minuto e toque em TENTAR DE NOVO.';draw()}if(cb)cb()})}
 function gotState(r){const old=st&&st.inv||[];st=r;if(seen){const nw=r.inv.filter(i=>!seen.includes(i));if(nw.length){const c=r.cat.find(x=>x.id===nw[0]);toast('✅ Pagamento confirmado! '+(c?c.n:'Item')+' liberado')}}seen=r.inv.slice();msg='';draw()}
 function open(){M.style.display='block';seen=null;load();clearInterval(poll);poll=setInterval(()=>{if(M.style.display==='block'&&$('shpx').style.display!=='flex')load()},6000)}
 function close(){M.style.display='none';clearInterval(poll)}
 function draw(){const tb=$('shtb'),b=$('shb');
- if(!st){tb.innerHTML='';b.innerHTML='<div class="snt_">'+(tok()?(msg||'Carregando...'):'Para comprar, entre na sua conta (a mesma do RANQUEADO). Seus itens ficam salvos nela.')+'</div>'+(tok()?'':'<div style="text-align:center"><button id="shlg" style="padding:.8em 1.4em;border:0;border-radius:8px;background:#ffd23f;font-weight:800;cursor:pointer">ENTRAR / CRIAR CONTA</button></div>');const g=$('shlg');if(g)g.onclick=()=>{close();const r=$('rkb');if(r)r.click()};return}
+ if(!st){tb.innerHTML='';b.innerHTML='<div class="snt_">'+(tok()?(msg||'Carregando... (se o servidor estava dormindo, pode levar até 1 minuto)'):'Para comprar, entre na sua conta (a mesma do RANQUEADO). Seus itens ficam salvos nela.')+'</div>'+(tok()?(msg?'<div style="text-align:center"><button id="shrt" style="padding:.8em 1.4em;border:0;border-radius:8px;background:#ffd23f;font-weight:800;cursor:pointer">TENTAR DE NOVO</button></div>':''):'<div style="text-align:center"><button id="shlg" style="padding:.8em 1.4em;border:0;border-radius:8px;background:#ffd23f;font-weight:800;cursor:pointer">ENTRAR / CRIAR CONTA</button></div>');const rt=$('shrt');if(rt)rt.onclick=()=>{msg='';draw();load()};const g=$('shlg');if(g)g.onclick=()=>{close();const r=$('rkb');if(r)r.click()};return}
  tb.innerHTML=['s','w','a'].map(k=>'<button data-k="'+k+'" class="'+(k===tab?'son_':'')+'">'+EM[k]+' '+TN[k]+'</button>').join('');tb.querySelectorAll('button').forEach(x=>x.onclick=()=>{tab=x.dataset.k;draw()});
  const items=st.cat.filter(c=>c.k===tab),op={};(st.orders||[]).forEach(o=>{if(o.st==='open'||o.st==='claimed')op[o.item]=o});
  b.innerHTML=(items.length?'':'<div class="snt_">🛍️ Nenhum item disponível nesta categoria por enquanto.</div>')+(st.pix?'':'<div class="snt_">⚠️ Pagamento ainda não configurado pelo dono.</div>')+'<div class="sgr_">'+items.map(c=>{const own=st.inv.includes(c.id),on=st.eq[c.k]===c.id,col=CC[c.id]||'#ffd23f',o=op[c.id];
@@ -2112,5 +2113,6 @@ function showPix(o){const c=st.cat.find(x=>x.id===o.item),px=$('shpx'),pc=$('shp
  $('shcp').onclick=()=>{const t=$('shpt');t.select();try{navigator.clipboard.writeText(o.pix).then(()=>toast('Código copiado!'),()=>{document.execCommand('copy');toast('Código copiado!')})}catch(e){document.execCommand('copy');toast('Código copiado!')}};
  if(!cl)$('shpd').onclick=()=>{req({t:'claim',tok:tok(),order:o.id},r=>{if(r&&r.t==='shop'){gotState(r);toast('Pedido enviado para conferência');px.style.display='none'}else toast('Erro de conexão')})};
  $('shcl').onclick=()=>{px.style.display='none';draw()}}
-$('shopb').onclick=open;$('shx').onclick=close;
-})();</script></body></html>
+const go=e=>{if(e){e.preventDefault&&e.preventDefault();e.stopPropagation&&e.stopPropagation()}if(go.t&&Date.now()-go.t<600)return;go.t=Date.now();try{document.body.appendChild(M);M.style.zIndex=2147483000;open()}catch(er){toast('Erro ao abrir a loja: '+(er&&er.message||er))}};
+const sb=$('shopb');sb.addEventListener('click',go);sb.addEventListener('touchend',go,{passive:false});$('shx').onclick=close;window.__shopOK=1;
+})();</script><script>setTimeout(function(){if(window.__shopOK)return;var b=document.getElementById('shopb');if(b)b.onclick=function(){alert('A loja encontrou um erro: '+(window.__errs||[]).join(' | ')+'. Mande esta mensagem para o suporte.')}},800)</script></body></html>
