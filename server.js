@@ -9,6 +9,7 @@ const PUB = FLAT ? __dirname : path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
 
 const WP = { m4: { dmg: 21, hd: 33, rate: .09 }, g3: { dmg: 30, hd: 50, rate: .13 }, fal: { dmg: 34, hd: 56, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, knife: { dmg: 35, hd: 35, rate: .45 } };
+const DRUMS = [[-24.5, -1.5], [24.5, 1.5], [-11, -8.5], [11, 8.5], [2, -12.5], [-2, 12.5], [-26, 12], [26, -12], [10.7, -4.2], [-10.7, 4.2], [10.7, -3.2], [-10.7, 3.2], [-42.5, -14.4], [42.5, 14.4], [-9.5, -30.5], [9.5, 30.5], [-34, 5.5], [34, -5.5]]; // posicoes iniciais dos tambores (mesma ordem do cliente)
 const ROUND_TIME = 120, WINS = 5, BETWEEN = 3500, OVER_WAIT = 10000, MAX_PER_TEAM = 5;
 
 
@@ -27,6 +28,7 @@ self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;c
 // ==============================================================
 const server = http.createServer((req, res) => {
   if (req.url === '/health') { res.end('ok'); return; }
+  if (req.url.startsWith('/admin')) { adminRoute(req, res); return; }
   let p = decodeURIComponent(req.url.split('?')[0]);
   if (p === '/') p = '/index.html';
   if (PWA[p]) { res.writeHead(200, { 'Content-Type': PWA[p][0], 'Cache-Control': p === '/sw.js' ? 'no-cache' : 'public, max-age=86400', 'Service-Worker-Allowed': '/' }); res.end(PWA[p][1]); return; }
@@ -65,7 +67,7 @@ function newAcc(name, extra) {
 function newTok(a) { const t = crypto.randomBytes(24).toString('hex'); a.tks.push(t); if (a.tks.length > 5) byTok.delete(a.tks.shift()); byTok.set(t, a); save(); return t; }
 const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('hex');
 const cleanName = n => String(n || '').replace(/[^\p{L}\p{N} _\-.]/gu, '').trim().slice(0, 14);
-const profOf = a => { roll(a); const t = tierOf(a.pr), nx = TIERS[t + 1]; return { name: a.name, pr: a.pr, tier: t, tn: TIERS[t][1], lo: TIERS[t][0], nx: nx ? nx[0] : null, w: a.w, l: a.l, k: a.k, d: a.d, sw: a.sw, sl: a.sl, season: a.season, days: seasonDays(), hist: a.hist || [], google: !!a.gid }; };
+const profOf = a => { roll(a); const t = tierOf(a.pr), nx = TIERS[t + 1]; return { name: a.name, pr: a.pr, tier: t, tn: TIERS[t][1], lo: TIERS[t][0], nx: nx ? nx[0] : null, w: a.w, l: a.l, k: a.k, d: a.d, sw: a.sw, sl: a.sl, season: a.season, days: seasonDays(), hist: a.hist || [], google: !!a.gid, inv: a.inv || [], eq: a.eq || {} }; };
 function leaderboard() {
   const s = seasonId();
   return Object.values(DB.acc).map(roll).filter(a => a.sw + a.sl > 0).sort((a, b) => b.pr - a.pr || b.sw - a.sw).slice(0, 10).map(a => ({ name: a.name, pr: a.pr, tier: tierOf(a.pr), w: a.sw, l: a.sl }));
@@ -153,6 +155,127 @@ function leavePenalty(r, p) {
 }
 // ==============================================================
 
+// ===================== LOJA (Pix) =====================
+// A chave Pix NAO fica no codigo: defina no Render (Environment): PIX_KEY, PIX_NAME, PIX_CITY e ADMIN_KEY.
+const PIX_KEY = (process.env.PIX_KEY || '').trim();
+const PIX_NAME = (process.env.PIX_NAME || 'ARENA CRITICA').toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 25) || 'ARENA CRITICA';
+const PIX_CITY = (process.env.PIX_CITY || 'SAO PAULO').toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 15) || 'SAO PAULO';
+const ADMIN_KEY = process.env.ADMIN_KEY || '';
+// [id, tipo(s=personagem,w=arma,a=acessorio), nome, preco em centavos, descricao, raridade]
+const CAT = [
+  ['s_neon', 's', 'Neon Elétrico', 690, 'Traje com brilho elétrico', 'RARO'],
+  ['s_sombra', 's', 'Sombra Furtiva', 990, 'Acabamento escuro de operação noturna', 'RARO'],
+  ['s_gelo', 's', 'Gelo Ártico', 990, 'Traje cristalino de gelo', 'RARO'],
+  ['s_lava', 's', 'Brasa Viva', 1290, 'Traje incandescente de lava', 'ÉPICO'],
+  ['s_ouro', 's', 'Soldado Dourado', 1490, 'Acabamento metálico dourado', 'LENDÁRIO'],
+  ['w_carbono', 'w', 'Fibra de Carbono', 890, 'Arma preta com brilho de carbono', 'RARO'],
+  ['w_neon', 'w', 'Arma Neon', 790, 'Arma com brilho ciano neon', 'RARO'],
+  ['w_gelo', 'w', 'Arma Gelo', 790, 'Arma azul-gelo cristalina', 'RARO'],
+  ['w_sangue', 'w', 'Arma Sangue', 990, 'Arma vermelha ferrugem de guerra', 'ÉPICO'],
+  ['w_ouro', 'w', 'Arma Dourada', 1290, 'Arma banhada a ouro', 'LENDÁRIO'],
+  ['a_oculos', 'a', 'Óculos Neon', 590, 'Visor luminoso no rosto', 'RARO'],
+  ['a_mochila', 'a', 'Mochila Tática', 690, 'Mochila de campo nas costas', 'RARO'],
+  ['a_aureola', 'a', 'Auréola', 790, 'Anel dourado flutuando', 'ÉPICO'],
+  ['a_chifres', 'a', 'Chifres', 890, 'Chifres de demônio', 'ÉPICO'],
+  ['a_coroa', 'a', 'Coroa Real', 1290, 'Coroa dourada de rei', 'LENDÁRIO'],
+  ['a_asas', 'a', 'Asas', 1490, 'Asas luminosas nas costas', 'LENDÁRIO'],
+].map(x => ({ id: x[0], k: x[1], n: x[2], p: x[3], d: x[4], r: x[5] }));
+const CATBY = new Map(CAT.map(c => [c.id, c]));
+DB.orders = DB.orders || []; DB.nextOrd = DB.nextOrd || 1;
+const tlv = (i, v) => i + String(v.length).padStart(2, '0') + v;
+function crc16(s) { let c = 0xFFFF; for (let i = 0; i < s.length; i++) { c ^= s.charCodeAt(i) << 8; for (let j = 0; j < 8; j++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; } return c.toString(16).toUpperCase().padStart(4, '0'); }
+function pixPayload(cents, txid) {
+  const mai = tlv('00', 'br.gov.bcb.pix') + tlv('01', PIX_KEY);
+  let s = tlv('00', '01') + tlv('01', '11') + tlv('26', mai) + tlv('52', '0000') + tlv('53', '986') + tlv('54', (cents / 100).toFixed(2)) + tlv('58', 'BR') + tlv('59', PIX_NAME) + tlv('60', PIX_CITY) + tlv('62', tlv('05', txid)) + '6304';
+  return s + crc16(s);
+}
+const brl = c => 'R$ ' + (c / 100).toFixed(2).replace('.', ',');
+function expireOrders() { const lim = Date.now() - 24 * 3600e3; for (const o of DB.orders) if (o.st === 'open' && o.ts < lim) o.st = 'expired'; }
+const ordView = o => ({ id: o.id, item: o.item, cents: o.cents, st: o.st, ts: o.ts, code: o.tx, pix: o.st === 'open' || o.st === 'claimed' ? pixPayload(o.cents, o.tx) : '' });
+function cosOf(a) {
+  if (!a || !a.eq) return { s: '', w: '', a: '' };
+  const inv = a.inv || [], g = k => (a.eq[k] && inv.includes(a.eq[k]) ? a.eq[k] : '');
+  return { s: g('s'), w: g('w'), a: g('a') };
+}
+function grant(a, item) { a.inv = a.inv || []; if (!a.inv.includes(item)) a.inv.push(item); a.eq = a.eq || {}; const c = CATBY.get(item); if (c && !a.eq[c.k]) a.eq[c.k] = item; save(); }
+function shopMsg(ws, m) {
+  const out = o => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
+  ws.shN = (ws.shN || 0) + 1; if (ws.shN > 300) { ws.close(); return; }
+  const a = byTok.get(String(m.tok || ''));
+  if (!a) return out({ t: 'autherr', m: 'Entre na sua conta ranqueada para usar a loja' });
+  expireOrders();
+  const mine = () => DB.orders.filter(o => o.acc === a.id).slice(-12).map(ordView);
+  const state = () => out({ t: 'shop', cat: CAT, inv: a.inv || [], eq: a.eq || {}, orders: mine(), pix: !!PIX_KEY });
+  if (m.t === 'shop') return state();
+  if (m.t === 'equip') {
+    const k = String(m.slot || ''), it = String(m.item || '');
+    if (!['s', 'w', 'a'].includes(k)) return;
+    a.eq = a.eq || {};
+    if (it === '') a.eq[k] = '';
+    else { const c = CATBY.get(it); if (!c || c.k !== k || !(a.inv || []).includes(it)) return out({ t: 'autherr', m: 'Você não tem esse item' }); a.eq[k] = it; }
+    save(); return state();
+  }
+  if (m.t === 'buy') {
+    if (!PIX_KEY) return out({ t: 'autherr', m: 'Pagamento ainda não configurado pelo dono do jogo' });
+    const c = CATBY.get(String(m.item || ''));
+    if (!c) return out({ t: 'autherr', m: 'Item inválido' });
+    if ((a.inv || []).includes(c.id)) return out({ t: 'autherr', m: 'Você já tem esse item' });
+    let o = DB.orders.find(x => x.acc === a.id && x.item === c.id && (x.st === 'open' || x.st === 'claimed'));
+    if (!o) {
+      const open = DB.orders.filter(x => x.st === 'open' || x.st === 'claimed');
+      if (open.filter(x => x.acc === a.id).length >= 6) return out({ t: 'autherr', m: 'Você tem muitos pedidos abertos. Conclua ou aguarde.' });
+      const used = new Set(open.filter(x => x.item === c.id).map(x => x.cents));
+      let cents = c.p, off = 0; while (used.has(c.p + off) && off < 40) off++;
+      if (off >= 40) return out({ t: 'autherr', m: 'Muitos pedidos agora, tente de novo em instantes' });
+      cents = c.p + off;
+      const id = DB.nextOrd++;
+      o = { id, acc: a.id, name: a.name, item: c.id, cents, st: 'open', ts: Date.now(), tx: 'ARENA' + id };
+      DB.orders.push(o); save();
+    }
+    return out({ t: 'order', o: ordView(o), cat: CAT, inv: a.inv || [], eq: a.eq || {}, orders: mine(), pix: true });
+  }
+  if (m.t === 'claim') {
+    const o = DB.orders.find(x => x.id === (m.order | 0) && x.acc === a.id);
+    if (o && o.st === 'open') { o.st = 'claimed'; o.cl = Date.now(); save(); }
+    return state();
+  }
+}
+function adminRoute(req, res) {
+  const u = new URL(req.url, 'http://x'), k = u.searchParams.get('k') || '';
+  const ok = ADMIN_KEY.length >= 8 && k.length === ADMIN_KEY.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(ADMIN_KEY));
+  if (!ok) { res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(ADMIN_KEY ? 'Acesso negado' : 'Defina ADMIN_KEY (8+ caracteres) no Render'); return; }
+  const J = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+  if (u.pathname === '/admin/act' && req.method === 'POST') {
+    const a = u.searchParams.get('a'), id = +u.searchParams.get('id') | 0;
+    if (a === 'ok' || a === 'no') {
+      const o = DB.orders.find(x => x.id === id); if (!o) return J(404, { e: 'pedido não existe' });
+      if (a === 'ok' && o.st !== 'paid') { const ac = DB.acc[o.acc]; if (!ac) return J(404, { e: 'conta não existe' }); o.st = 'paid'; o.pt = Date.now(); grant(ac, o.item); }
+      if (a === 'no' && o.st !== 'paid') { o.st = 'rejected'; }
+      save(); return J(200, { ok: 1 });
+    }
+    if (a === 'grant') {
+      const ac = byName.get(String(u.searchParams.get('name') || '').toLowerCase()), it = String(u.searchParams.get('item') || '');
+      if (!ac || !CATBY.has(it)) return J(404, { e: 'conta ou item inválido' });
+      grant(ac, it); return J(200, { ok: 1 });
+    }
+    return J(400, { e: 'ação inválida' });
+  }
+  if (u.pathname === '/admin/export') {
+    const inv = Object.values(DB.acc).filter(x => (x.inv || []).length).map(x => ({ name: x.name, inv: x.inv, eq: x.eq }));
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="loja-backup.json"' }); res.end(JSON.stringify({ orders: DB.orders, inv }, null, 1)); return;
+  }
+  expireOrders();
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const rank = { claimed: 0, open: 1, paid: 2, rejected: 3, expired: 4 }, lab = { claimed: 'AGUARDANDO CONFERÊNCIA', open: 'ABERTO (não pagou)', paid: 'APROVADO', rejected: 'RECUSADO', expired: 'EXPIRADO' };
+  const rows = DB.orders.slice().sort((x, y) => rank[x.st] - rank[y.st] || y.ts - x.ts).slice(0, 120).map(o => {
+    const c = CATBY.get(o.item), live = o.st === 'claimed' || o.st === 'open';
+    return `<div class="o ${o.st}"><b>#${o.id} · ${esc(o.name)}</b><div>${esc(c ? c.n : o.item)} · <strong>${brl(o.cents)}</strong></div><small>${lab[o.st]} · ${new Date(o.ts).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} · código ${o.tx}</small>${live ? `<div class="b"><button onclick="act('ok',${o.id})">✅ APROVAR</button><button class="n" onclick="act('no',${o.id})">✖ RECUSAR</button></div>` : ''}</div>`;
+  }).join('') || '<p>Nenhum pedido ainda.</p>';
+  const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin Loja</title><style>body{font:15px system-ui;background:#0b0e1f;color:#eef;margin:0;padding:14px}h1{font-size:20px}.o{background:#151a33;border:1px solid #2a3260;border-radius:10px;padding:10px;margin:8px 0}.o.claimed{border-color:#ffd23f}.o.paid{opacity:.6}.o.rejected,.o.expired{opacity:.4}small{color:#9aa5d6;display:block;margin:4px 0}button{background:#16a34a;color:#fff;border:0;border-radius:8px;padding:10px 14px;margin-right:8px;font-weight:700}button.n{background:#b91c1c}input,select{padding:8px;margin:3px;border-radius:6px;border:1px solid #445;background:#10142b;color:#fff}a{color:#7fc8ff}</style><h1>🛒 Pedidos da loja</h1><p>Confira no app do seu banco se entrou o <b>valor exato</b> antes de aprovar. Os centavos finais identificam o pedido.</p>${rows}<h3>Dar item manualmente</h3><input id="gn" placeholder="nome da conta"><select id="gi">${CAT.map(c => `<option value="${c.id}">${esc(c.n)}</option>`).join('')}</select><button onclick="gr()">DAR</button><p><a href="/admin/export?k=${encodeURIComponent(k)}">⬇ Baixar backup das compras</a></p><script>const K=${JSON.stringify(k)};async function act(a,id){const r=await fetch('/admin/act?k='+encodeURIComponent(K)+'&a='+a+'&id='+id,{method:'POST'});const j=await r.json();if(j.ok)location.reload();else alert(j.e||'erro')}async function gr(){const r=await fetch('/admin/act?k='+encodeURIComponent(K)+'&a=grant&name='+encodeURIComponent(gn.value)+'&item='+gi.value,{method:'POST'});const j=await r.json();alert(j.ok?'Item entregue':(j.e||'erro'))}</script>`;
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(html);
+}
+// ==============================================================
+
 let nextId = 1;
 const num = (v, lo, hi, d = 0) => (typeof v === 'number' && isFinite(v)) ? Math.max(lo, Math.min(hi, v)) : d;
 const vec = (a, lim) => Array.isArray(a) && a.length === 3 ? a.map(v => num(v, -lim, lim)) : null;
@@ -160,12 +283,12 @@ const vec = (a, lim) => Array.isArray(a) && a.length === 3 ? a.map(v => num(v, -
 class Room {
   constructor(code) {
     this.code = code; this.players = new Map(); this.phase = 'lobby'; this.host = null;
-    this.sc = [0, 0]; this.tm = ROUND_TIME; this.rn = 0; this.timer = null; this.startT = null; this.pickT = null;
+    this.dr = DRUMS.map(d => d.slice()); this.sc = [0, 0]; this.tm = ROUND_TIME; this.rn = 0; this.timer = null; this.startT = null; this.pickT = null;
   }
   send(p, o) { if (p.ws.readyState === 1) p.ws.send(JSON.stringify(o)); }
   all(o, except) { const s = JSON.stringify(o); for (const p of this.players.values()) if (p !== except && p.ws.readyState === 1) p.ws.send(s); }
   list() { return [...this.players.values()]; }
-  roster() { return this.list().map(p => ({ id: p.id, name: p.name, team: p.team, w: p.w, ready: p.ready, k: p.k, d: p.d })); }
+  roster() { return this.list().map(p => ({ id: p.id, name: p.name, team: p.team, w: p.w, ready: p.ready, k: p.k, d: p.d, c: cosOf(p.acct) })); }
   sendRoster() { this.all({ t: 'roster', players: this.roster(), host: this.host, phase: this.phase }); }
   join(ws, name, acct) {
     const pl = this.list();
@@ -182,6 +305,7 @@ class Room {
     if (!this.host) this.host = p.id;
     this.send(p, { t: 'welcome', id: p.id, team, code: this.code, phase: this.phase, host: this.host, players: this.roster() });
     this.sendRoster();
+    if (this.dr.some((d, i) => d[0] !== DRUMS[i][0] || d[1] !== DRUMS[i][1])) this.send(p, { t: 'drums', d: this.dr });
     return p;
   }
   leave(p) {
@@ -223,6 +347,7 @@ class Room {
     this.startRound();
   }
   startRound() {
+    this.dr = DRUMS.map(d => d.slice());
     this.rn++; this.phase = 'live'; this.tm = ROUND_TIME;
     const sp = {};
     for (const p of this.players.values()) {
@@ -304,13 +429,21 @@ class Room {
         }
         break;
       }
+      case 'dm': {
+        if (this.phase !== 'live' || !p.in || !p.alive) break;
+        const i = m.i | 0, o = this.dr[i]; if (!o) break;
+        const x = num(m.x, -54, 54, o[0]), z = num(m.z, -32, 32, o[1]);
+        if (Math.hypot(x - o[0], z - o[1]) > 1.6 || Math.hypot(x - p.x, z - p.z) > 4) break;
+        o[0] = x; o[1] = z; this.all({ t: 'dm', i, x, z }, p);
+        break;
+      }
       case 'st': {
         if (this.phase !== 'live' || !p.in || !p.alive) break;
         const now = Date.now(), dt = Math.max(.02, Math.min(.25, (now - p.lastT) / 1000)); p.lastT = now;
         let x = num(m.x, -70, 70, p.x), z = num(m.z, -50, 50, p.z);
         const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), mx = 14 * dt + .6;
         if (d > mx) { x = p.x + dx / d * mx; z = p.z + dz / d * mx; }
-        p.x = x; p.z = z; p.y = num(m.y, 0, 6, 0); p.yw = num(m.yaw, -10, 10); p.pt = num(m.pt, -1.6, 1.6); p.kn = m.kn ? 1 : 0; p.cr = (m.cr | 0) & 7;
+        p.x = x; p.z = z; p.y = num(m.y, 0, 6, 0); p.yw = num(m.yaw, -10, 10); p.pt = num(m.pt, -1.6, 1.6); p.kn = m.kn ? 1 : 0; p.cr = (m.cr | 0) & 15;
         break;
       }
       case 'gren': {
@@ -366,6 +499,7 @@ wss.on('connection', ws => {
     if (!m || typeof m.t !== 'string') return;
     if (!pl) {
       if (['cfg', 'lb', 'tok', 'reg', 'login', 'glogin', 'prof'].includes(m.t)) { authMsg(ws, m); return; }
+      if (['shop', 'buy', 'claim', 'equip'].includes(m.t)) { shopMsg(ws, m); return; }
       if (m.t === 'queue') { qJoin(ws, m); return; }
       if (m.t === 'unq') { qLeave(ws); return; }
       if (m.t === 'rooms') {
