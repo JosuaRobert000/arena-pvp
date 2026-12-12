@@ -10,7 +10,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 
 const WP = { m4: { dmg: 21, hd: 33, rate: .09 }, g3: { dmg: 30, hd: 50, rate: .13 }, fal: { dmg: 34, hd: 56, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, awp: { dmg: 130, hd: 250, rate: 1.45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
 const DRUMS = [[-24.5, -1.5], [24.5, 1.5], [-11, -8.5], [11, 8.5], [2, -12.5], [-2, 12.5], [-26, 12], [26, -12], [10.7, -4.2], [-10.7, 4.2], [10.7, -3.2], [-10.7, 3.2], [-42.5, -14.4], [42.5, 14.4], [-9.5, -30.5], [9.5, 30.5], [-34, 5.5], [34, -5.5]]; // posicoes iniciais dos tambores (mesma ordem do cliente)
-const ROUND_TIME = 120, WINS = 5, BETWEEN = 3500, OVER_WAIT = 10000, MAX_PER_TEAM = 5;
+const ROUND_TIME = 240, WINS = 5, BETWEEN = 3500, OVER_WAIT = 10000, MAX_PER_TEAM = 5;
 
 
 // ===================== PWA (app instalavel) =====================
@@ -53,6 +53,10 @@ const DATA_DIR = process.env.DATA_DIR || __dirname, DATA_FILE = path.join(DATA_D
 const GOOGLE_ID = process.env.GOOGLE_CLIENT_ID || '';
 const TIERS = [[0, 'BRONZE'], [200, 'PRATA'], [400, 'OURO'], [600, 'PLATINA'], [900, 'DIAMANTE']];
 const PR_START = 100, LEAVE_PEN = 25;
+// zona que fecha: começa grande no centro e fecha até um ponto sorteado (simétrico no mapa)
+const ZN_PTS = [[4, -12], [-4, 12], [26, 18], [-26, -18], [16, 4], [-16, -4], [10, 20], [-10, -20], [20, -14], [-20, 14]]; // pontos finais em áreas com muita cobertura (30%+ do círculo final tem obstáculos), em pares opostos
+const ZN_R0 = 72, ZN_R1 = 9, ZN_STEP = 30, ZN_DUR = 5, ZN_N = 7, ZN_DPS = 40; // raio inicial/final (m); a cada 30 s a zona fecha aos poucos por 5 s (7 vezes); dano por segundo fora dela
+const zoneK = el => { const j = Math.min(ZN_N, Math.floor(el / ZN_STEP)); if (j < 1) return 0; const w = Math.max(0, Math.min(1, (el - j * ZN_STEP) / ZN_DUR)); return (j - 1 + w) / ZN_N; };
 const FIRE_R = 3.2, FIRE_DMG = 8, FIRE_T = 7; // molotov: raio (m), dano por tick de 0,5 s, duração (s)
 let DB = { acc: {}, nextAcc: 1 };
 try { DB = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (_) { }
@@ -179,6 +183,9 @@ const CAT = [
   ['w_dragao_fal', 'w', 'Parafal Dragão Azul', 200, 'Skin exclusiva da Parafal: dragão de chamas azuis', 'LENDÁRIO', 'fal'],
   ['w_dragao_awp', 'w', 'AWP Dragão Azul', 200, 'Skin exclusiva da AWP: dragão de chamas azuis', 'LENDÁRIO', 'awp'],
   ['s_chefe', 's', 'Terno Chefe', 500, 'Terno preto, máscara preta, óculos de chefe e boina', 'ÉPICO'],
+  ['a_bolsa_brasil', 'a', 'Bolsa do Brasil', 150, 'Mochila verde e amarela com a bandeira do Brasil', 'RARO'],
+  ['a_coroa_gira', 'a', 'Coroa Giratória', 150, 'Coroa dourada com joias que gira sobre a cabeça', 'RARO'],
+  ['a_verificado', 'a', 'Selo de Verificado', 1000, 'Selo azul de verificado ao lado do seu nome no perfil e nas partidas', 'LENDÁRIO'],
 ].map(x => ({ id: x[0], k: x[1], n: x[2], p: x[3], d: x[4], r: x[5], g: x[6] || '' }));
 const CATBY = new Map(CAT.map(c => [c.id, c]));
 DB.orders = DB.orders || []; DB.nextOrd = DB.nextOrd || 1;
@@ -198,7 +205,8 @@ const eqView = a => ({ s: eqList(a, 's'), w: eqList(a, 'w'), a: eqList(a, 'a') }
 function cosOf(a) {
   if (!a) return { s: '', w: '', a: '' };
   const inv = a.inv || [], g = k => eqList(a, k).filter(i => inv.includes(i));
-  return { s: g('s')[0] || '', w: g('w').join(','), a: g('a').join(',') };
+  const al = g('a'); if (inv.includes('a_verificado') && !al.includes('a_verificado')) al.push('a_verificado');
+  return { s: g('s')[0] || '', w: g('w').join(','), a: al.join(',') };
 }
 function grant(a, item) {
   a.inv = a.inv || []; if (!a.inv.includes(item)) a.inv.push(item); a.eq = a.eq || {};
@@ -370,13 +378,14 @@ class Room {
       sp[p.id] = { x: p.x, z: p.z, yw: p.yw };
     }
     // molotov: 1 por equipe, sorteada entre os jogadores da rodada
+    { const z = ZN_PTS[Math.floor(Math.random() * ZN_PTS.length)]; this.zn = { cx: z[0], cz: z[1] }; for (const p of this.players.values()) p.znNext = 0; }
     this.fz = []; const mo = [];
     for (const p of this.players.values()) { p.mol = 0; p.molT = 0; }
     for (const t of [0, 1]) {
       const c = [...this.players.values()].filter(q => q.in && q.team === t);
       if (c.length) { const w = c[Math.floor(Math.random() * c.length)]; w.mol = 1; mo.push(w.id); }
     }
-    this.all({ t: 'round', n: this.rn, sc: this.sc, tm: this.tm, sp, mo });
+    this.all({ t: 'round', n: this.rn, sc: this.sc, tm: this.tm, sp, mo, zn: { cx: this.zn.cx, cz: this.zn.cz, r0: ZN_R0, r1: ZN_R1, st: ZN_STEP, du: ZN_DUR, n: ZN_N, dps: ZN_DPS, rt: ROUND_TIME } });
     this.sendRoster();
   }
   check() {
@@ -414,6 +423,22 @@ class Room {
     for (const p of this.players.values()) if (p.in && p.alive) arr.push([p.id, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +p.yw.toFixed(3), +p.pt.toFixed(3), p.kn, p.cr | 0]);
     this.all({ t: 'snap', p: arr, tm: Math.ceil(this.tm) });
     if (this.fz && this.fz.length) this.fireTick(dt);
+    if (this.phase === 'live') this.zoneTick();
+  }
+  zoneTick() {
+    if (!this.zn) return;
+    const el = ROUND_TIME - this.tm, k = zoneK(el), r = ZN_R0 + (ZN_R1 - ZN_R0) * k, cx = this.zn.cx * k, cz = this.zn.cz * k, now = Date.now();
+    for (const v of this.players.values()) {
+      if (!v.in || !v.alive || now < (v.znNext || 0)) continue;
+      if (Math.hypot(v.x - cx, v.z - cz) <= r) continue;
+      v.znNext = now + 500;
+      const amt = ZN_DPS * .5;
+      v.hp -= amt;
+      const out = { t: 'dmg', v: v.id, k: 0, amt, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: 0, zn: 1 };
+      if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; }
+      this.all(out);
+      if (!v.alive) { this.sendRoster(); this.check(); if (this.phase !== 'live') return; }
+    }
   }
   fireTick(dt) {
     const now = Date.now();
