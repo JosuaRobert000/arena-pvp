@@ -317,6 +317,29 @@ function adminRoute(req, res) {
     }
     return J(400, { e: 'ação inválida' });
   }
+  if (u.pathname === '/admin/backup') {
+    const d = new Date().toISOString().slice(0, 10);
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Content-Disposition': 'attachment; filename="arena-backup-' + d + '.json"' }); res.end(JSON.stringify(DB)); return;
+  }
+  if (u.pathname === '/admin/restore' && req.method === 'POST') {
+    let body = '', big = false;
+    req.on('data', c => { body += c; if (body.length > 20e6) { big = true; req.destroy(); } });
+    req.on('end', async () => {
+      if (big) return;
+      try {
+        const n = JSON.parse(body);
+        if (!n || typeof n.acc !== 'object' || Array.isArray(n.acc) || !Number.isFinite(n.nextAcc)) return J(400, { e: 'arquivo inválido (não é um backup do jogo)' });
+        for (const a of Object.values(n.acc)) if (!a || typeof a.name !== 'string' || !Number.isFinite(a.id)) return J(400, { e: 'arquivo inválido (conta com defeito)' });
+        const prev = JSON.stringify(DB);
+        try { fs.writeFileSync(DATA_FILE + '.prev', prev); } catch (_) { }
+        if (neonOk) { try { await sql("INSERT INTO arena_kv (k, v, t) VALUES ('db_prev', $1::jsonb, now()) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, t = now()", [prev]); } catch (e) { return J(500, { e: 'não consegui guardar cópia de segurança no banco: ' + e.message }); } }
+        n.orders = Array.isArray(n.orders) ? n.orders : []; n.nextOrd = Number.isFinite(n.nextOrd) ? n.nextOrd : 1;
+        DB = n; reIdx(); saveLocal(); await pushRemote();
+        J(200, { ok: 1, contas: Object.keys(DB.acc).length, pedidos: DB.orders.length });
+      } catch (e) { J(400, { e: 'não consegui ler o arquivo: ' + e.message }); }
+    });
+    return;
+  }
   if (u.pathname === '/admin/export') {
     const inv = Object.values(DB.acc).filter(x => (x.inv || []).length).map(x => ({ name: x.name, inv: x.inv, eq: x.eq }));
     res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="loja-backup.json"' }); res.end(JSON.stringify({ orders: DB.orders, inv }, null, 1)); return;
@@ -328,7 +351,7 @@ function adminRoute(req, res) {
     const c = CATBY.get(o.item), live = o.st === 'claimed' || o.st === 'open';
     return `<div class="o ${o.st}"><b>#${o.id} · ${esc(o.name)}</b><div>${esc(c ? c.n : o.item)} · <strong>${brl(o.cents)}</strong></div><small>${lab[o.st]} · ${new Date(o.ts).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} · código ${o.tx}</small>${live ? `<div class="b"><button onclick="act('ok',${o.id})">✅ APROVAR</button><button class="n" onclick="act('no',${o.id})">✖ RECUSAR</button></div>` : ''}</div>`;
   }).join('') || '<p>Nenhum pedido ainda.</p>';
-  const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin Loja</title><style>body{font:15px system-ui;background:#0b0e1f;color:#eef;margin:0;padding:14px}h1{font-size:20px}.o{background:#151a33;border:1px solid #2a3260;border-radius:10px;padding:10px;margin:8px 0}.o.claimed{border-color:#ffd23f}.o.paid{opacity:.6}.o.rejected,.o.expired{opacity:.4}small{color:#9aa5d6;display:block;margin:4px 0}button{background:#16a34a;color:#fff;border:0;border-radius:8px;padding:10px 14px;margin-right:8px;font-weight:700}button.n{background:#b91c1c}input,select{padding:8px;margin:3px;border-radius:6px;border:1px solid #445;background:#10142b;color:#fff}a{color:#7fc8ff}</style><h1>🛒 Pedidos da loja</h1><p>Confira no app do seu banco se entrou o <b>valor exato</b> antes de aprovar. Os centavos finais identificam o pedido.</p>${rows}<h3>Dar item manualmente</h3><input id="gn" placeholder="nome da conta"><select id="gi">${CAT.map(c => `<option value="${c.id}">${esc(c.n)}</option>`).join('')}</select><button onclick="gr()">DAR</button><p><a href="/admin/export?k=${encodeURIComponent(k)}">⬇ Baixar backup das compras</a></p><script>const K=${JSON.stringify(k)};async function act(a,id){const r=await fetch('/admin/act?k='+encodeURIComponent(K)+'&a='+a+'&id='+id,{method:'POST'});const j=await r.json();if(j.ok)location.reload();else alert(j.e||'erro')}async function gr(){const r=await fetch('/admin/act?k='+encodeURIComponent(K)+'&a=grant&name='+encodeURIComponent(gn.value)+'&item='+gi.value,{method:'POST'});const j=await r.json();alert(j.ok?'Item entregue':(j.e||'erro'))}</script>`;
+  const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin Loja</title><style>body{font:15px system-ui;background:#0b0e1f;color:#eef;margin:0;padding:14px}h1{font-size:20px}.o{background:#151a33;border:1px solid #2a3260;border-radius:10px;padding:10px;margin:8px 0}.o.claimed{border-color:#ffd23f}.o.paid{opacity:.6}.o.rejected,.o.expired{opacity:.4}small{color:#9aa5d6;display:block;margin:4px 0}button{background:#16a34a;color:#fff;border:0;border-radius:8px;padding:10px 14px;margin-right:8px;font-weight:700}button.n{background:#b91c1c}input,select{padding:8px;margin:3px;border-radius:6px;border:1px solid #445;background:#10142b;color:#fff}a{color:#7fc8ff}</style><h1>🛒 Pedidos da loja</h1><p>Confira no app do seu banco se entrou o <b>valor exato</b> antes de aprovar. Os centavos finais identificam o pedido.</p>${rows}<h3>Dar item manualmente</h3><input id="gn" placeholder="nome da conta"><select id="gi">${CAT.map(c => `<option value="${c.id}">${esc(c.n)}</option>`).join('')}</select><button onclick="gr()">DAR</button><h3>💾 Backup completo</h3><p>Contas, compras, patentes e pedidos. Guarde o arquivo em lugar seguro: ele contém dados dos jogadores.</p><p><a href="/admin/backup?k=${encodeURIComponent(k)}"><button type="button">⬇ BAIXAR BACKUP</button></a></p><p><small>Restaurar substitui TUDO pelos dados do arquivo (uma cópia do estado atual é guardada antes). Faça com os jogadores fora do jogo.</small></p><input type="file" id="bf" accept=".json,application/json"><button type="button" class="n" onclick="rs()">⬆ RESTAURAR</button><p><a href="/admin/export?k=${encodeURIComponent(k)}">⬇ Baixar backup das compras</a></p><script>const K=${JSON.stringify(k)};async function act(a,id){const r=await fetch('/admin/act?k='+encodeURIComponent(K)+'&a='+a+'&id='+id,{method:'POST'});const j=await r.json();if(j.ok)location.reload();else alert(j.e||'erro')}async function rs(){const f=bf.files[0];if(!f)return alert('Escolha o arquivo de backup primeiro');if(!confirm('Substituir TODAS as contas e compras atuais pelo conteúdo de '+f.name+'?'))return;const t=await f.text();const r=await fetch('/admin/restore?k='+encodeURIComponent(K),{method:'POST',body:t});const j=await r.json().catch(()=>({}));alert(j.ok?('Restaurado: '+j.contas+' contas, '+j.pedidos+' pedidos'):(j.e||'erro'));if(j.ok)location.reload()}async function gr(){const r=await fetch('/admin/act?k='+encodeURIComponent(K)+'&a=grant&name='+encodeURIComponent(gn.value)+'&item='+gi.value,{method:'POST'});const j=await r.json();alert(j.ok?'Item entregue':(j.e||'erro'))}</script>`;
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(html);
 }
 // ==============================================================
