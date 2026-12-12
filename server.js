@@ -9,7 +9,7 @@ const PUB = FLAT ? __dirname : path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
 
 const WP = { m4: { dmg: 21, hd: 33, rate: .09 }, g3: { dmg: 30, hd: 50, rate: .13 }, deagle: { dmg: 55, hd: 100, rate: .4 }, knife: { dmg: 35, hd: 35, rate: .45 } };
-const ROUND_TIME = 120, WINS = 3, BETWEEN = 3500, OVER_WAIT = 10000, MAX_PER_TEAM = 5;
+const ROUND_TIME = 120, WINS = 5, BETWEEN = 3500, OVER_WAIT = 10000, MAX_PER_TEAM = 5;
 
 const server = http.createServer((req, res) => {
   if (req.url === '/health') { res.end('ok'); return; }
