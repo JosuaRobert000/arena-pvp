@@ -8,7 +8,7 @@ const FLAT = !fs.existsSync(path.join(__dirname, 'public'));
 const PUB = FLAT ? __dirname : path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
 
-const WP = { m4: { dmg: 21, hd: 33, rate: .09 }, g3: { dmg: 30, hd: 50, rate: .13 }, fal: { dmg: 34, hd: 56, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, knife: { dmg: 35, hd: 35, rate: .45 } };
+const WP = { m4: { dmg: 21, hd: 33, rate: .09 }, g3: { dmg: 30, hd: 50, rate: .13 }, fal: { dmg: 34, hd: 56, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, awp: { dmg: 130, hd: 250, rate: 1.45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
 const DRUMS = [[-24.5, -1.5], [24.5, 1.5], [-11, -8.5], [11, 8.5], [2, -12.5], [-2, 12.5], [-26, 12], [26, -12], [10.7, -4.2], [-10.7, 4.2], [10.7, -3.2], [-10.7, 3.2], [-42.5, -14.4], [42.5, 14.4], [-9.5, -30.5], [9.5, 30.5], [-34, 5.5], [34, -5.5]]; // posicoes iniciais dos tambores (mesma ordem do cliente)
 const ROUND_TIME = 120, WINS = 5, BETWEEN = 3500, OVER_WAIT = 10000, MAX_PER_TEAM = 5;
 
@@ -176,6 +176,7 @@ const CAT = [
   ['w_dragao_de', 'w', 'Desert Eagle Dragão Azul', 200, 'Skin exclusiva da Desert Eagle: dragão de chamas azuis', 'LENDÁRIO', 'deagle'],
   ['w_dragao_g3', 'w', 'G3 Dragão Azul', 200, 'Skin exclusiva da G3: dragão de chamas azuis', 'LENDÁRIO', 'g3'],
   ['w_dragao_fal', 'w', 'Parafal Dragão Azul', 200, 'Skin exclusiva da Parafal: dragão de chamas azuis', 'LENDÁRIO', 'fal'],
+  ['w_dragao_awp', 'w', 'AWP Dragão Azul', 200, 'Skin exclusiva da AWP: dragão de chamas azuis', 'LENDÁRIO', 'awp'],
 ].map(x => ({ id: x[0], k: x[1], n: x[2], p: x[3], d: x[4], r: x[5], g: x[6] || '' }));
 const CATBY = new Map(CAT.map(c => [c.id, c]));
 DB.orders = DB.orders || []; DB.nextOrd = DB.nextOrd || 1;
