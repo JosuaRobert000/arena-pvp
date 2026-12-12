@@ -61,9 +61,46 @@ const FIRE_R = 3.2, FIRE_DMG = 8, FIRE_T = 7; // molotov: raio (m), dano por tic
 let DB = { acc: {}, nextAcc: 1 };
 try { DB = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (_) { }
 const byName = new Map(), byTok = new Map(), byGid = new Map();
-for (const a of Object.values(DB.acc)) { byName.set(a.name.toLowerCase(), a); (a.tks || []).forEach(t => byTok.set(t, a)); if (a.gid) byGid.set(a.gid, a); }
-let saveT = null;
-function save() { if (saveT) return; saveT = setTimeout(() => { saveT = null; try { fs.writeFileSync(DATA_FILE + '.tmp', JSON.stringify(DB)); fs.renameSync(DATA_FILE + '.tmp', DATA_FILE); } catch (e) { console.error('save', e.message); } }, 1500); }
+const reIdx = () => { byName.clear(); byTok.clear(); byGid.clear(); for (const a of Object.values(DB.acc)) { byName.set(a.name.toLowerCase(), a); (a.tks || []).forEach(t => byTok.set(t, a)); if (a.gid) byGid.set(a.gid, a); } };
+reIdx();
+// ---- persistência externa (Neon Postgres via HTTP, sem dependências). Ativa se a variável DATABASE_URL existir ----
+const NEON_URL = process.env.DATABASE_URL || '';
+let NEON_BASE = '';
+try { if (NEON_URL) NEON_BASE = process.env.NEON_HTTP_TEST || ('https://' + new URL(NEON_URL).hostname); } catch (e) { console.error('DATABASE_URL inválida'); }
+let neonOk = false; // só grava no banco depois de ler com sucesso (evita sobrescrever dados com vazio)
+async function sql(query, params) {
+  const r = await fetch(NEON_BASE + '/sql', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Neon-Connection-String': NEON_URL }, body: JSON.stringify({ query, params: params || [] }), signal: AbortSignal.timeout(15000) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error('neon ' + r.status + ' ' + (j.message || ''));
+  return j;
+}
+async function bootDB() {
+  if (!NEON_BASE) { console.log('Persistência: arquivo local (' + DATA_FILE + ') — dados somem no deploy do Render grátis'); return; }
+  for (let i = 1; i <= 6; i++) {
+    try {
+      await sql('CREATE TABLE IF NOT EXISTS arena_kv (k text PRIMARY KEY, v jsonb NOT NULL, t timestamptz NOT NULL DEFAULT now())');
+      const j = await sql("SELECT v FROM arena_kv WHERE k = 'db'");
+      if (j.rows && j.rows[0]) { const v = j.rows[0].v; DB = typeof v === 'string' ? JSON.parse(v) : v; if (!DB.acc) DB.acc = {}; if (!DB.nextAcc) DB.nextAcc = 1; DB.orders = DB.orders || []; DB.nextOrd = DB.nextOrd || 1; reIdx(); console.log('Banco Neon: ' + Object.keys(DB.acc).length + ' contas carregadas'); }
+      else { console.log('Banco Neon vazio — começando com os dados locais'); }
+      neonOk = true; if (!j.rows || !j.rows[0]) save(); return;
+    } catch (e) { console.error('Neon (tentativa ' + i + '):', e.message); await new Promise(r => setTimeout(r, 2000 * i)); }
+  }
+  console.error('Não consegui ler o banco Neon — encerrando para não perder dados'); process.exit(1);
+}
+let saveT = null, remBusy = false, remDirty = false;
+async function pushRemote() {
+  if (!neonOk) return;
+  if (remBusy) { remDirty = true; return; }
+  remBusy = true;
+  try { do { remDirty = false; await sql("INSERT INTO arena_kv (k, v, t) VALUES ('db', $1::jsonb, now()) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, t = now()", [JSON.stringify(DB)]); } while (remDirty); }
+  catch (e) { console.error('save neon', e.message); setTimeout(() => { remDirty = false; pushRemote(); }, 5000); }
+  remBusy = false;
+}
+function saveLocal() { try { fs.writeFileSync(DATA_FILE + '.tmp', JSON.stringify(DB)); fs.renameSync(DATA_FILE + '.tmp', DATA_FILE); } catch (e) { console.error('save', e.message); } }
+function save() { if (saveT) return; saveT = setTimeout(() => { saveT = null; saveLocal(); pushRemote(); }, 1500); }
+async function flushAll() { if (saveT) { clearTimeout(saveT); saveT = null; } saveLocal(); if (neonOk) { try { await sql("INSERT INTO arena_kv (k, v, t) VALUES ('db', $1::jsonb, now()) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, t = now()", [JSON.stringify(DB)]); } catch (e) { console.error('flush', e.message); } } }
+let bye = false;
+for (const sg of ['SIGTERM', 'SIGINT']) process.on(sg, () => { if (bye) return; bye = true; flushAll().finally(() => process.exit(0)); });
 const seasonId = () => { const d = new Date(); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0'); };
 const seasonDays = () => { const d = new Date(); return Math.ceil((Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - d.getTime()) / 864e5); };
 const tierOf = pr => { let t = 0; TIERS.forEach((x, i) => { if (pr >= x[0]) t = i; }); return t; };
@@ -183,8 +220,8 @@ const CAT = [
   ['w_dragao_fal', 'w', 'Parafal Dragão Azul', 200, 'Skin exclusiva da Parafal: dragão de chamas azuis', 'LENDÁRIO', 'fal'],
   ['w_dragao_awp', 'w', 'AWP Dragão Azul', 200, 'Skin exclusiva da AWP: dragão de chamas azuis', 'LENDÁRIO', 'awp'],
   ['s_chefe', 's', 'Terno Chefe', 500, 'Terno preto, máscara preta, óculos de chefe e boina', 'ÉPICO'],
-  ['a_bolsa_brasil', 'a', 'Bolsa do Brasil', 150, 'Mochila verde e amarela com a bandeira do Brasil', 'RARO'],
-  ['a_coroa_gira', 'a', 'Coroa Giratória', 150, 'Coroa dourada com joias que gira sobre a cabeça', 'RARO'],
+  ['a_bolsa_brasil', 'a', 'Bolsa do Brasil', 250, 'Mochila verde e amarela com a bandeira do Brasil', 'RARO'],
+  ['a_coroa_gira', 'a', 'Coroa Giratória', 250, 'Coroa dourada com joias que gira sobre a cabeça', 'RARO'],
   ['a_verificado', 'a', 'Selo de Verificado', 1000, 'Selo azul de verificado ao lado do seu nome no perfil e nas partidas', 'LENDÁRIO'],
 ].map(x => ({ id: x[0], k: x[1], n: x[2], p: x[3], d: x[4], r: x[5], g: x[6] || '' }));
 const CATBY = new Map(CAT.map(c => [c.id, c]));
@@ -605,4 +642,4 @@ wss.on('connection', ws => {
 
 setInterval(() => { wss.clients.forEach(ws => { if (!ws.isAlive) return ws.terminate(); ws.isAlive = false; ws.ping(); }); }, 15000);
 
-server.listen(PORT, () => console.log('Arena PVP online na porta ' + PORT));
+bootDB().then(() => server.listen(PORT, () => console.log('Arena PVP online na porta ' + PORT)));
