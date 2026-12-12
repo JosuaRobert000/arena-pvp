@@ -137,7 +137,7 @@ class Room {
       this.endRound(a[0] > a[1] ? 0 : a[1] > a[0] ? 1 : -1); return;
     }
     const arr = [];
-    for (const p of this.players.values()) if (p.in && p.alive) arr.push([p.id, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +p.yw.toFixed(3), +p.pt.toFixed(3), p.kn]);
+    for (const p of this.players.values()) if (p.in && p.alive) arr.push([p.id, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +p.yw.toFixed(3), +p.pt.toFixed(3), p.kn, p.cr | 0]);
     this.all({ t: 'snap', p: arr, tm: Math.ceil(this.tm) });
   }
   onMsg(p, m) {
@@ -180,7 +180,7 @@ class Room {
         let x = num(m.x, -70, 70, p.x), z = num(m.z, -50, 50, p.z);
         const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), mx = 14 * dt + .6;
         if (d > mx) { x = p.x + dx / d * mx; z = p.z + dz / d * mx; }
-        p.x = x; p.z = z; p.y = num(m.y, 0, 6, 0); p.yw = num(m.yaw, -10, 10); p.pt = num(m.pt, -1.6, 1.6); p.kn = m.kn ? 1 : 0;
+        p.x = x; p.z = z; p.y = num(m.y, 0, 6, 0); p.yw = num(m.yaw, -10, 10); p.pt = num(m.pt, -1.6, 1.6); p.kn = m.kn ? 1 : 0; p.cr = m.cr ? 1 : 0;
         break;
       }
       case 'gren': {
