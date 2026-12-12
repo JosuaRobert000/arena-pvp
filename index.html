@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8">
+<html lang="pt-BR"><head><script>window.__errs=[];window.addEventListener("error",function(e){window.__errs.push(String(e.message||e).slice(0,120)+(e.lineno?" (linha "+e.lineno+")":""))});</script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#07070c"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Arena Crítica"><link rel="apple-touch-icon" href="/icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@500;600;700;800&display=swap" rel="stylesheet">
 <title>Arena PVP</title>
@@ -1564,7 +1564,7 @@ h1.lxh .c::before{background:linear-gradient(#2dd8ff,#2dd8ff);-webkit-background
 #lxtip{font-size:.8em;color:#aebbe0;letter-spacing:.08em;min-height:1.3em;transition:opacity .5s;text-shadow:0 1px 3px #000}
 #lob #rl{margin:0;width:100%}#lob #rll{max-height:clamp(3.2em,15vh,9em)}
 @media (max-aspect-ratio:1/1){#lob .vsbox.lx{height:auto;max-height:98vh;overflow:auto}.lx-grid{grid-template-columns:1fr}.lx-mid{order:-1}.lx-tiles,#lob .lxsilw{display:none}.lx-ch{top:0}#lob h1.lxh{font-size:min(10vw,52px)}.lx-top{flex-wrap:wrap}}
-</style><div class="vsbox lx"><div class="lx-top"><div class="pvtag">ONLINE · 5 CONTRA 5 · v92</div><div class="sn" id="lxseason"></div></div>
+</style><div class="vsbox lx"><div class="lx-top"><div class="pvtag">ONLINE · 5 CONTRA 5 · v93</div><div class="sn" id="lxseason"></div></div>
 <div class="lx-grid"><div class="lx-col L"><label>JOGADOR</label><div class="pvf vb"><input id="lbn" placeholder="SEU NOME" maxlength="14" autocomplete="off"></div><div class="lx-card" id="lxacc"></div><div class="lx-tiles"><div><b>5 × 5</b><span>MODO</span></div><div><b>9</b><span>RODADAS · 1º A 5</span></div><div><b>2:00</b><span>POR RODADA</span></div><div><b>5</b><span>ARMAS</span></div></div></div>
 <div class="lx-mid"><svg class="lx-ch" viewBox="0 0 200 200"><g fill="none" stroke="#fff" stroke-width="1.5"><circle cx="100" cy="100" r="74"/><circle cx="100" cy="100" r="52" stroke-dasharray="4 8"/><circle cx="100" cy="100" r="6"/></g><g stroke="#ffd23f" stroke-width="3"><path d="M100 4v34M100 162v34M4 100h34M162 100h34"/></g></svg>
 <h1 class="lxh"><span class="a">ARENA</span><span class="c" data-t="CRÍTICA">CRÍTICA</span></h1><div class="lx-sub">TIRO TÁTICO · MULTIPLAYER</div><div class="vsm">VS<i class="a"></i><i class="c"></i></div><button id="lbg">ENTRAR NA ARENA</button><button id="rkb" type="button">🏆 RANQUEADO</button><button id="shopb" type="button">🛒 LOJA</button><button id="lbo">Jogar offline contra bots</button><button id="pwab" type="button" style="display:none">📲 INSTALAR APP</button><div id="lbs"></div></div>
@@ -2031,7 +2031,6 @@ let lt=0;function loop(t){requestAnimationFrame(loop);if(T.style.display===''||T
  P.forEach((p,i)=>{p.ph+=dt*2;p.x+=(p.vx+Math.sin(p.ph)*8)*dt;p.y+=p.vy*dt;let al=p.a;if(p.k==='e'){p.l+=dt;al=p.a*Math.max(0,1-p.l/p.life)*(.6+.4*Math.sin(p.ph*4));if(p.l>p.life||p.y<-10){Object.assign(p,mk(i));return}}else{al=p.a*(.5+.5*Math.sin(p.ph));if(p.y<-5){p.y=H+5;p.x=Math.random()*W}if(p.x<-5)p.x=W+5;if(p.x>W+5)p.x=-5}
   cx.globalAlpha=al;cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,p.r,0,6.283);cx.fill();cx.globalAlpha=al*.25;cx.beginPath();cx.arc(p.x,p.y,p.r*3,0,6.283);cx.fill()});cx.globalAlpha=1;cx.globalCompositeOperation='source-over'}
 requestAnimationFrame(loop)})();</script><div id="shm"><div class="sw_"><button class="sx_" id="shx" type="button">✕</button><h2>🛒 LOJA</h2><div class="stb_" id="shtb"></div><div id="shb"></div><div class="spx_" id="shpx"><div id="shpc"></div></div></div></div><div id="shtoast"></div>
-<script>window.__errs=[];window.addEventListener("error",function(e){window.__errs.push(String(e.message||e).slice(0,140))});</script>
 <script>(function(){
 /* ===== cosméticos (visual) ===== */
 const SKM={};
@@ -2115,4 +2114,4 @@ function showPix(o){const c=st.cat.find(x=>x.id===o.item),px=$('shpx'),pc=$('shp
  $('shcl').onclick=()=>{px.style.display='none';draw()}}
 const go=e=>{if(e){e.preventDefault&&e.preventDefault();e.stopPropagation&&e.stopPropagation()}if(go.t&&Date.now()-go.t<600)return;go.t=Date.now();try{document.body.appendChild(M);M.style.zIndex=2147483000;open()}catch(er){toast('Erro ao abrir a loja: '+(er&&er.message||er))}};
 const sb=$('shopb');sb.addEventListener('click',go);sb.addEventListener('touchend',go,{passive:false});$('shx').onclick=close;window.__shopOK=1;
-})();</script><script>setTimeout(function(){if(window.__shopOK)return;var b=document.getElementById('shopb');if(b)b.onclick=function(){alert('A loja encontrou um erro: '+(window.__errs||[]).join(' | ')+'. Mande esta mensagem para o suporte.')}},800)</script></body></html>
+})();</script><script>setTimeout(function(){if(window.__shopOK)return;var b=document.getElementById('shopb');if(b)b.onclick=function(){alert('Erros ao carregar o jogo: '+(window.__errs||[]).slice(0,4).join(' || ')+'. Mande esta mensagem.')}},800)</script></body></html>
