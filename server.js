@@ -163,22 +163,13 @@ const PIX_CITY = (process.env.PIX_CITY || 'SAO PAULO').toUpperCase().replace(/[^
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 // [id, tipo(s=personagem,w=arma,a=acessorio), nome, preco em centavos, descricao, raridade]
 const CAT = [
-  ['s_neon', 's', 'Neon Elétrico', 690, 'Traje com brilho elétrico', 'RARO'],
-  ['s_sombra', 's', 'Sombra Furtiva', 990, 'Acabamento escuro de operação noturna', 'RARO'],
-  ['s_gelo', 's', 'Gelo Ártico', 990, 'Traje cristalino de gelo', 'RARO'],
-  ['s_lava', 's', 'Brasa Viva', 1290, 'Traje incandescente de lava', 'ÉPICO'],
-  ['s_ouro', 's', 'Soldado Dourado', 1490, 'Acabamento metálico dourado', 'LENDÁRIO'],
-  ['w_carbono', 'w', 'Fibra de Carbono', 890, 'Arma preta com brilho de carbono', 'RARO'],
-  ['w_neon', 'w', 'Arma Neon', 790, 'Arma com brilho ciano neon', 'RARO'],
-  ['w_gelo', 'w', 'Arma Gelo', 790, 'Arma azul-gelo cristalina', 'RARO'],
-  ['w_sangue', 'w', 'Arma Sangue', 990, 'Arma vermelha ferrugem de guerra', 'ÉPICO'],
-  ['w_ouro', 'w', 'Arma Dourada', 1290, 'Arma banhada a ouro', 'LENDÁRIO'],
-  ['a_oculos', 'a', 'Óculos Neon', 590, 'Visor luminoso no rosto', 'RARO'],
-  ['a_mochila', 'a', 'Mochila Tática', 690, 'Mochila de campo nas costas', 'RARO'],
-  ['a_aureola', 'a', 'Auréola', 790, 'Anel dourado flutuando', 'ÉPICO'],
-  ['a_chifres', 'a', 'Chifres', 890, 'Chifres de demônio', 'ÉPICO'],
-  ['a_coroa', 'a', 'Coroa Real', 1290, 'Coroa dourada de rei', 'LENDÁRIO'],
-  ['a_asas', 'a', 'Asas', 1490, 'Asas luminosas nas costas', 'LENDÁRIO'],
+  // Loja vazia. Para adicionar um item, inclua uma linha neste formato:
+  // ['s_exemplo', 's', 'Nome do item', 990, 'Descrição curta', 'RARO'],
+  // tipo: s = skin de personagem, w = skin de arma, a = acessório. Preço em centavos (990 = R$ 9,90).
+  ['w_dragao', 'w', 'M4 Dragão Azul', 200, 'Skin exclusiva da M4: dragão de chamas azuis', 'LENDÁRIO'],
+  ['w_dragao_de', 'w', 'Desert Eagle Dragão Azul', 200, 'Skin exclusiva da Desert Eagle: dragão de chamas azuis', 'LENDÁRIO'],
+  ['w_dragao_g3', 'w', 'G3 Dragão Azul', 200, 'Skin exclusiva da G3: dragão de chamas azuis', 'LENDÁRIO'],
+  ['w_dragao_fal', 'w', 'Parafal Dragão Azul', 200, 'Skin exclusiva da Parafal: dragão de chamas azuis', 'LENDÁRIO'],
 ].map(x => ({ id: x[0], k: x[1], n: x[2], p: x[3], d: x[4], r: x[5] }));
 const CATBY = new Map(CAT.map(c => [c.id, c]));
 DB.orders = DB.orders || []; DB.nextOrd = DB.nextOrd || 1;
