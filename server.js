@@ -178,6 +178,7 @@ const CAT = [
   ['w_dragao_g3', 'w', 'G3 Dragão Azul', 200, 'Skin exclusiva da G3: dragão de chamas azuis', 'LENDÁRIO', 'g3'],
   ['w_dragao_fal', 'w', 'Parafal Dragão Azul', 200, 'Skin exclusiva da Parafal: dragão de chamas azuis', 'LENDÁRIO', 'fal'],
   ['w_dragao_awp', 'w', 'AWP Dragão Azul', 200, 'Skin exclusiva da AWP: dragão de chamas azuis', 'LENDÁRIO', 'awp'],
+  ['s_chefe', 's', 'Terno Chefe', 500, 'Terno preto, máscara preta, óculos de chefe e boina', 'ÉPICO'],
 ].map(x => ({ id: x[0], k: x[1], n: x[2], p: x[3], d: x[4], r: x[5], g: x[6] || '' }));
 const CATBY = new Map(CAT.map(c => [c.id, c]));
 DB.orders = DB.orders || []; DB.nextOrd = DB.nextOrd || 1;
@@ -309,7 +310,7 @@ class Room {
     if (c[team] >= MAX_PER_TEAM) return null;
     const used = new Set(pl.filter(p => p.team === team).map(p => p.slot));
     let slot = 0; while (used.has(slot)) slot++;
-    const p = { id: nextId++, ws, name, team, slot, w: 'm4', ready: false, in: false, alive: false, hp: 100, ar: 50, k: 0, d: 0, rollUntil: 0, rollCd: 0, x: 0, y: 0, z: 0, yw: 0, pt: 0, kn: 0, lastT: Date.now(), lastHit: 0, lastFire: 0, bucket: 60, bt: Date.now(), room: this };
+    const p = { id: nextId++, ws, name, team, slot, w: 'm4', ready: false, in: false, alive: false, hp: 100, ar: 80, k: 0, d: 0, rollUntil: 0, rollCd: 0, x: 0, y: 0, z: 0, yw: 0, pt: 0, kn: 0, lastT: Date.now(), lastHit: 0, lastFire: 0, bucket: 60, bt: Date.now(), room: this };
     p.acct = acct || null;
     this.players.set(p.id, p);
     if (this.ranked && acct) { this.arrived.add(acct.id); if (this.arrived.size >= this.exp.size) setTimeout(() => this.begin(), 1500); }
@@ -364,7 +365,7 @@ class Room {
     for (const p of this.players.values()) {
       p.in = p.ready;
       if (!p.in) continue;
-      p.alive = true; p.hp = 100; p.ar = 50; p.kn = 0; p.lastT = Date.now();
+      p.alive = true; p.hp = 100; p.ar = 80; p.kn = 0; p.lastT = Date.now();
       p.x = p.team ? 51 : -51; p.z = -16 + p.slot * 8; p.y = 0; p.yw = p.team ? -Math.PI / 2 : Math.PI / 2; p.pt = .1;
       sp[p.id] = { x: p.x, z: p.z, yw: p.yw };
     }
