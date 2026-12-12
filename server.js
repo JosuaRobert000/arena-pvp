@@ -180,7 +180,7 @@ class Room {
         let x = num(m.x, -70, 70, p.x), z = num(m.z, -50, 50, p.z);
         const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), mx = 14 * dt + .6;
         if (d > mx) { x = p.x + dx / d * mx; z = p.z + dz / d * mx; }
-        p.x = x; p.z = z; p.y = num(m.y, 0, 6, 0); p.yw = num(m.yaw, -10, 10); p.pt = num(m.pt, -1.6, 1.6); p.kn = m.kn ? 1 : 0; p.cr = m.cr ? 1 : 0;
+        p.x = x; p.z = z; p.y = num(m.y, 0, 6, 0); p.yw = num(m.yaw, -10, 10); p.pt = num(m.pt, -1.6, 1.6); p.kn = m.kn ? 1 : 0; p.cr = (m.cr | 0) & 7;
         break;
       }
       case 'gren': {
