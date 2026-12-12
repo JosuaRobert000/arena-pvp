@@ -7,16 +7,15 @@ const PORT = process.env.PORT || 3000;
 const PUB = path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
 
-const WP = { m4: { dmg: 20, hd: 31, rate: .092 }, deagle: { dmg: 52, hd: 95, rate: .45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
+const WP = { m4: { dmg: 21, hd: 33, rate: .09 }, g3: { dmg: 30, hd: 50, rate: .13 }, deagle: { dmg: 55, hd: 100, rate: .4 }, knife: { dmg: 35, hd: 35, rate: .45 } };
 const ROUND_TIME = 120, WINS = 3, BETWEEN = 3500, OVER_WAIT = 10000, MAX_PER_TEAM = 5;
 
 const server = http.createServer((req, res) => {
   if (req.url === '/health') { res.end('ok'); return; }
   let p = decodeURIComponent(req.url.split('?')[0]);
   if (p === '/') p = '/index.html';
-  let f = path.join(PUB, path.normalize(p));
-  if (p === '/index.html' && !fs.existsSync(f)) f = path.join(__dirname, 'index.html');
-  if (!f.startsWith(PUB) && f !== path.join(__dirname, 'index.html')) { res.writeHead(403); res.end(); return; }
+  const f = path.join(PUB, path.normalize(p));
+  if (!f.startsWith(PUB)) { res.writeHead(403); res.end(); return; }
   fs.readFile(f, (e, d) => {
     if (e) { res.writeHead(404); res.end('404'); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
@@ -182,6 +181,15 @@ class Room {
         p.x = x; p.z = z; p.y = num(m.y, 0, 6, 0); p.yw = num(m.yaw, -10, 10); p.pt = num(m.pt, -1.6, 1.6); p.kn = m.kn ? 1 : 0;
         break;
       }
+      case 'gren': {
+        if (this.phase !== 'live' || !p.in || !p.alive) break;
+        const now = Date.now();
+        if (now - (p.lastGren || 0) < 800) break;
+        p.lastGren = now;
+        const o = vec(m.o, 90), v = vec(m.v, 40);
+        if (o && v) this.all({ t: 'gren', id: p.id, o, v }, p);
+        break;
+      }
       case 'fire': {
         if (this.phase !== 'live' || !p.in || !p.alive || p.kn) break;
         const now = Date.now(), wp = WP[p.w];
@@ -206,7 +214,7 @@ class Room {
         if (v.ar > 0) { const a = Math.min(v.ar, amt * .5); v.ar -= a; amt -= a; }
         v.hp -= amt;
         const out = { t: 'dmg', v: v.id, k: p.id, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: knife ? 1 : 0 };
-        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; p.k++; p.ar = Math.min(100, p.ar + 20); out.hp = 0; out.kar = p.ar; }
+        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; p.k++; p.ar = Math.min(100, p.ar + 12); out.hp = 0; out.kar = p.ar; }
         this.all(out);
         if (!v.alive) { this.sendRoster(); this.check(); }
         break;
