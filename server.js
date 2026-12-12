@@ -8,7 +8,7 @@ const FLAT = !fs.existsSync(path.join(__dirname, 'public'));
 const PUB = FLAT ? __dirname : path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
 
-const WP = { m4: { dmg: 21, hd: 33, rate: .09 }, g3: { dmg: 30, hd: 50, rate: .13 }, deagle: { dmg: 55, hd: 100, rate: .4 }, knife: { dmg: 35, hd: 35, rate: .45 } };
+const WP = { m4: { dmg: 21, hd: 33, rate: .09 }, g3: { dmg: 30, hd: 50, rate: .13 }, fal: { dmg: 34, hd: 56, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, knife: { dmg: 35, hd: 35, rate: .45 } };
 const ROUND_TIME = 120, WINS = 5, BETWEEN = 3500, OVER_WAIT = 10000, MAX_PER_TEAM = 5;
 
 const server = http.createServer((req, res) => {
@@ -100,7 +100,7 @@ class Room {
       p.in = p.ready;
       if (!p.in) continue;
       p.alive = true; p.hp = 100; p.ar = 50; p.kn = 0; p.lastT = Date.now();
-      p.x = p.team ? 30 : -30; p.z = -16 + p.slot * 8; p.y = 0; p.yw = p.team ? -Math.PI / 2 : Math.PI / 2; p.pt = .1;
+      p.x = p.team ? 43 : -43; p.z = -16 + p.slot * 8; p.y = 0; p.yw = p.team ? -Math.PI / 2 : Math.PI / 2; p.pt = .1;
       sp[p.id] = { x: p.x, z: p.z, yw: p.yw };
     }
     this.all({ t: 'round', n: this.rn, sc: this.sc, tm: this.tm, sp });
