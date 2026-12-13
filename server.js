@@ -29,6 +29,15 @@ self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;c
 };
 PWA['/manifest3.webmanifest'] = PWA['/manifest.webmanifest'];PWA['/ac3-192.png'] = PWA['/icon-192.png'];PWA['/ac3-512.png'] = PWA['/icon-512.png'];PWA['/ac3-mask-512.png'] = PWA['/icon-mask-512.png'];
 // ==============================================================
+// arquivos estáticos: lidos uma vez, comprimidos (brotli/gzip) e com ETag (o navegador reaproveita o jogo sem baixar de novo)
+const zlib = require('zlib'), SC = new Map();
+function staticGet(f) {
+  let c = SC.get(f); if (c) return c;
+  const d = fs.readFileSync(f), txt = /\.(html|js|css|json|svg|webmanifest|txt)$/i.test(f);
+  c = { d, et: '"' + require('crypto').createHash('sha1').update(d).digest('hex').slice(0, 20) + '"', gz: null, br: null };
+  if (txt && d.length > 1024) { try { c.gz = zlib.gzipSync(d, { level: 9 }); c.br = zlib.brotliCompressSync(d, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 8 } }); } catch (_) { } }
+  SC.set(f, c); return c;
+}
 const server = http.createServer((req, res) => {
   if (req.url === '/health') { res.end('ok'); return; }
   if (req.url.startsWith('/admin')) { adminRoute(req, res); return; }
@@ -38,11 +47,12 @@ const server = http.createServer((req, res) => {
   if (FLAT && p !== '/index.html') { res.writeHead(404); res.end('404'); return; }
   const f = path.join(PUB, path.normalize(p));
   if (!f.startsWith(PUB)) { res.writeHead(403); res.end(); return; }
-  fs.readFile(f, (e, d) => {
-    if (e) { res.writeHead(404); res.end('404'); return; }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-    res.end(d);
-  });
+  let c; try { c = staticGet(f); } catch (e) { res.writeHead(404); res.end('404'); return; }
+  const mt = MIME[path.extname(f)] || 'application/octet-stream', h = { 'Content-Type': mt, 'Cache-Control': 'no-cache', 'ETag': c.et, 'Vary': 'Accept-Encoding' };
+  if (req.headers['if-none-match'] === c.et) { res.writeHead(304, h); res.end(); return; }
+  const ae = req.headers['accept-encoding'] || ''; let body = c.d;
+  if (c.br && /\bbr\b/.test(ae)) { h['Content-Encoding'] = 'br'; body = c.br; } else if (c.gz && /\bgzip\b/.test(ae)) { h['Content-Encoding'] = 'gzip'; body = c.gz; }
+  h['Content-Length'] = body.length; res.writeHead(200, h); res.end(body);
 });
 const wss = new WebSocketServer({ server, maxPayload: 4096 });
 
@@ -97,7 +107,7 @@ async function pushRemote() {
   remBusy = false;
 }
 function saveLocal() { try { fs.writeFileSync(DATA_FILE + '.tmp', JSON.stringify(DB)); fs.renameSync(DATA_FILE + '.tmp', DATA_FILE); } catch (e) { console.error('save', e.message); } }
-function save() { if (saveT) return; saveT = setTimeout(() => { saveT = null; saveLocal(); pushRemote(); }, 1500); }
+function save() { if (saveT) return; saveT = setTimeout(() => { saveT = null; if (!neonOk) saveLocal(); pushRemote(); }, 1500); }
 async function flushAll() { if (saveT) { clearTimeout(saveT); saveT = null; } saveLocal(); if (neonOk) { try { await sql("INSERT INTO arena_kv (k, v, t) VALUES ('db', $1::jsonb, now()) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, t = now()", [JSON.stringify(DB)]); } catch (e) { console.error('flush', e.message); } } }
 let bye = false;
 for (const sg of ['SIGTERM', 'SIGINT']) process.on(sg, () => { if (bye) return; bye = true; flushAll().finally(() => process.exit(0)); });
