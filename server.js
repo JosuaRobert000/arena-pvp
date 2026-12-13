@@ -3,6 +3,8 @@
 const http = require('http'), fs = require('fs'), path = require('path');
 const { WebSocketServer } = require('ws');
 
+process.on('uncaughtException', e => { try { console.error('uncaught', e && e.stack || e); } catch (_) { } });
+process.on('unhandledRejection', e => { try { console.error('unhandled', e && e.stack || e); } catch (_) { } });
 const PORT = process.env.PORT || 3000;
 const FLAT = !fs.existsSync(path.join(__dirname, 'public'));
 const PUB = FLAT ? __dirname : path.join(__dirname, 'public');
@@ -120,7 +122,7 @@ async function pushRemote() {
   remBusy = false;
 }
 function saveLocal() { try { fs.writeFileSync(DATA_FILE + '.tmp', JSON.stringify(DB)); fs.renameSync(DATA_FILE + '.tmp', DATA_FILE); } catch (e) { console.error('save', e.message); } }
-function save() { if (saveT) return; saveT = setTimeout(() => { saveT = null; if (!neonOk) saveLocal(); pushRemote(); }, 1500); }
+function save() { if (saveT) return; saveT = setTimeout(() => { saveT = null; if (!neonOk) saveLocal(); pushRemote(); }, 2500); }
 async function flushAll() { if (saveT) { clearTimeout(saveT); saveT = null; } saveLocal(); if (neonOk) { try { await sql("INSERT INTO arena_kv (k, v, t) VALUES ('db', $1::jsonb, now()) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, t = now()", [JSON.stringify(DB)]); } catch (e) { console.error('flush', e.message); } } }
 let bye = false;
 for (const sg of ['SIGTERM', 'SIGINT']) process.on(sg, () => { if (bye) return; bye = true; flushAll().finally(() => process.exit(0)); });
@@ -211,7 +213,8 @@ function qLeave(ws) {
   qBroadcast();
 }
 function qBroadcast() { queue.forEach(q => qOut(q.ws, { t: 'q', n: queue.length })); }
-setInterval(() => {
+setInterval(() => { try { qMatch(); } catch (e) { console.error('match', e && e.stack || e); } }, 1000);
+function qMatch() {
   const dead = queue.filter(q => q.ws.readyState !== 1); dead.forEach(q => { if (queue.includes(q)) { if (q.grp) qDropGrp(q.grp, { t: 'qcancel' }); else queue.splice(queue.indexOf(q), 1); } });
   if (queue.length < 2) return;
   const o = queue.reduce((x, y) => x.t0 < y.t0 ? x : y), wait = (Date.now() - o.t0) / 1000, rng = 200 + wait * 15;
@@ -233,7 +236,7 @@ setInterval(() => {
   r.expT = setTimeout(() => { r.expT = null; if (r.phase === 'lobby') r.begin(); if (!r.players.size) { rooms.delete(code); } }, 25000);
   for (const c of cand) { const k = queue.indexOf(c); if (k >= 0) queue.splice(k, 1); qOut(c.ws, { t: 'match', room: code }); }
   qBroadcast();
-}, 1000);
+}
 function applyRanked(r, winTeam) {
   const ps = r.list().filter(p => p.acct && p.in);
   const avg = t => { const x = ps.filter(p => p.team === t); return x.length ? x.reduce((s, p) => s + p.acct.pr, 0) / x.length : PR_START; };
@@ -683,7 +686,7 @@ class Room {
     this.dr = DRUMS.map(d => d.slice()); this.sc = [0, 0]; this.tm = ROUND_TIME; this.rn = 0; this.timer = null; this.startT = null; this.pickT = null;
   }
   send(p, o) { if (p.ws.readyState === 1) p.ws.send(JSON.stringify(o)); }
-  all(o, except) { const s = JSON.stringify(o); for (const p of this.players.values()) if (p !== except && p.ws.readyState === 1) p.ws.send(s); }
+  all(o, except) { const s = JSON.stringify(o), sn = o.t === 'snap'; for (const p of this.players.values()) if (p !== except && p.ws.readyState === 1) { if (sn && p.ws.bufferedAmount > 65536) continue; p.ws.send(s); } }
   list() { return [...this.players.values()]; }
   roster() {
     // sala ranqueada: antes da partida começar, quem é MAIOR CAMPEÃO (patente 7) aparece como "?"
@@ -1206,13 +1209,14 @@ function socMsg(ws, m) {
     P.room = code; P.mem.forEach(x => { if (x !== a.id) sockSend(x, { t: 'pgo', room: code, from: a.name }); }); pushParty(P);
   }
 }
-setInterval(() => { for (const id of socks.keys()) pushSoc(id); }, 20000);
-setInterval(() => { for (const r of rooms.values()) r.tick(.05); }, 50);
+setInterval(() => { try { for (const id of socks.keys()) pushSoc(id); } catch (e) { console.error('pushSoc', e.message); } }, 20000);
+setInterval(() => { for (const r of [...rooms.values()]) { try { r.tick(.05); } catch (e) { if (Date.now() - (r.errT || 0) > 5000) { r.errT = Date.now(); console.error('tick', r.code, e && e.stack || e); } } } }, 50);
 
 wss.on('connection', ws => {
   ws.isAlive = true; let pl = null;
   ws.on('pong', () => { ws.isAlive = true; });
-  ws.on('message', raw => {
+  ws.on('message', raw => { try { onWsMsg(raw); } catch (e) { console.error('ws', e && e.stack || e); } });
+  const onWsMsg = raw => {
     let m; try { m = JSON.parse(raw); } catch (_) { return; }
     if (!m || typeof m.t !== 'string') return;
     if (!pl) {
@@ -1242,12 +1246,14 @@ wss.on('connection', ws => {
     }
     const now = Date.now(); pl.bucket = Math.min(80, pl.bucket + (now - pl.bt) * .08); pl.bt = now;
     if (pl.bucket < 1) return; pl.bucket--;
-    pl.room.onMsg(pl, m);
-  });
-  ws.on('close', () => { qLeave(ws); if (pl) pl.room.leave(pl); });
+    try { pl.room.onMsg(pl, m); } catch (e) { console.error('onMsg', m.t, e && e.stack || e); }
+  };
+  ws.on('close', () => { try { qLeave(ws); if (pl) pl.room.leave(pl); } catch (e) { console.error('close', e && e.stack || e); } });
   ws.on('error', () => {});
 });
 
 setInterval(() => { wss.clients.forEach(ws => { if (!ws.isAlive) return ws.terminate(); ws.isAlive = false; ws.ping(); }); }, 15000);
 
+const SELF = process.env.RENDER_EXTERNAL_URL;
+if (SELF) setInterval(() => { try { fetch(SELF + '/manifest.webmanifest').catch(() => { }); } catch (_) { } }, 8 * 60 * 1000);
 bootDB().then(() => { pushInit(); checkUpdate(); }).then(() => server.listen(PORT, () => console.log('Arena PVP online na porta ' + PORT)));
