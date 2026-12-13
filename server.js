@@ -25,7 +25,9 @@ self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin)return;
  if(r.mode==='navigate'){e.respondWith(fetch(r).then(x=>{const cp=x.clone();caches.open(C).then(c=>c.put('/',cp));return x}).catch(()=>caches.match('/')));return}
- e.respondWith(fetch(r).catch(()=>caches.match(r)))});`]
+ e.respondWith(fetch(r).catch(()=>caches.match(r)))});
+self.addEventListener('push',e=>{let d={};try{d=e.data.json()}catch(_){}e.waitUntil(self.registration.showNotification(d.title||'Arena Crítica',{body:d.body||'Jogo teve atualização nova! Veja as novidades chefia.',icon:'/icon-192.png',badge:'/icon-192.png',tag:'arena-update',renotify:true,data:{url:d.url||'/'}}))});
+self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(l=>{for(const c of l){if('focus' in c)return c.focus()}return self.clients.openWindow('/')}))});`]
 };
 PWA['/manifest3.webmanifest'] = PWA['/manifest.webmanifest'];PWA['/ac3-192.png'] = PWA['/icon-192.png'];PWA['/ac3-512.png'] = PWA['/icon-512.png'];PWA['/ac3-mask-512.png'] = PWA['/icon-mask-512.png'];
 // ==============================================================
@@ -41,6 +43,7 @@ function staticGet(f) {
 const server = http.createServer((req, res) => {
   if (req.url === '/health') { res.end('ok'); return; }
   if (req.url.startsWith('/admin')) { adminRoute(req, res); return; }
+  if (req.url.startsWith('/push/')) { pushRoute(req, res); return; }
   let p = decodeURIComponent(req.url.split('?')[0]);
   if (p === '/') p = '/index.html';
   if (PWA[p]) { res.writeHead(200, { 'Content-Type': PWA[p][0], 'Cache-Control': p === '/sw.js' || p.includes('manifest') ? 'no-cache' : 'public, max-age=3600', 'Service-Worker-Allowed': '/' }); res.end(PWA[p][1]); return; }
@@ -315,6 +318,65 @@ function shopMsg(ws, m) {
     return state();
   }
 }
+
+// ===================== NOTIFICAÇÃO DE ATUALIZAÇÃO (Web Push) =====================
+// Quem ativar "Avisar quando o jogo atualizar" nas configurações recebe a notificação quando uma versão nova entra no ar.
+let webpush = null; try { webpush = require('web-push'); } catch (_) { }
+let PUSHKEY = '';
+const PUSH_MSG = 'Jogo teve atualização nova! Veja as novidades chefia.';
+function pushInit() {
+  if (!webpush) { console.log('Notificações: pacote web-push ausente (suba o package.json novo)'); return; }
+  try {
+    let v = process.env.VAPID_PUBLIC && process.env.VAPID_PRIVATE ? { publicKey: process.env.VAPID_PUBLIC, privateKey: process.env.VAPID_PRIVATE } : DB.vapid;
+    if (!v) { v = webpush.generateVAPIDKeys(); DB.vapid = v; save(); }
+    webpush.setVapidDetails('mailto:contato@arena.invalid', v.publicKey, v.privateKey); PUSHKEY = v.publicKey;
+    console.log('Notificações ativas: ' + (DB.push || []).length + ' aparelhos inscritos');
+  } catch (e) { console.log('Notificações: falha ao iniciar', e.message); }
+}
+async function pushAll(body) {
+  if (!PUSHKEY) return { n: 0, ok: 0, rm: 0 };
+  const list = DB.push || [], payload = JSON.stringify({ title: 'Arena Crítica', body: body || PUSH_MSG, url: '/' }); let ok = 0; const dead = new Set();
+  await Promise.all(list.map(sub => webpush.sendNotification(sub, payload, { TTL: 86400 }).then(() => { ok++; }).catch(e => { if (e && (e.statusCode === 404 || e.statusCode === 410)) dead.add(sub.endpoint); })));
+  if (dead.size) { DB.push = list.filter(x => !dead.has(x.endpoint)); save(); }
+  return { n: list.length, ok, rm: dead.size };
+}
+// detecta versão nova (conteúdo do index.html + server.js diferente do último deploy) e avisa, no máximo 1 vez a cada 5 min
+function checkUpdate() {
+  try {
+    const h = crypto.createHash('sha1'); h.update(fs.readFileSync(path.join(PUB, 'index.html'))); h.update(fs.readFileSync(__filename));
+    const ver = h.digest('hex').slice(0, 16);
+    if (!DB.ver) { DB.ver = ver; save(); return; }
+    if (DB.ver === ver) return;
+    DB.ver = ver;
+    const now = Date.now(); if (now - (DB.lastPush || 0) < 300000) { save(); return; }
+    DB.lastPush = now; save();
+    pushAll().then(r => console.log('Atualização detectada: notificações enviadas ' + r.ok + '/' + r.n));
+  } catch (e) { console.log('checkUpdate', e.message); }
+}
+function pushRoute(req, res) {
+  const J = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+  const p = req.url.split('?')[0];
+  if (p === '/push/key' && req.method === 'GET') return PUSHKEY ? J(200, { k: PUSHKEY }) : J(404, { e: 'indisponível' });
+  if ((p === '/push/sub' || p === '/push/unsub') && req.method === 'POST') {
+    let body = '', big = false;
+    req.on('data', c => { body += c; if (body.length > 4096) { big = true; req.destroy(); } });
+    req.on('end', () => {
+      if (big) return;
+      try {
+        const m = JSON.parse(body), ep = m && m.endpoint;
+        if (typeof ep !== 'string' || !/^https:\/\//.test(ep) || ep.length > 600) return J(400, { e: 'inválido' });
+        DB.push = DB.push || [];
+        if (p === '/push/unsub') { DB.push = DB.push.filter(x => x.endpoint !== ep); save(); return J(200, { ok: 1 }); }
+        const k = m.keys; if (!k || typeof k.p256dh !== 'string' || typeof k.auth !== 'string' || k.p256dh.length > 200 || k.auth.length > 100) return J(400, { e: 'inválido' });
+        DB.push = DB.push.filter(x => x.endpoint !== ep);
+        if (DB.push.length >= 20000) DB.push.shift();
+        DB.push.push({ endpoint: ep, keys: { p256dh: k.p256dh, auth: k.auth } }); save(); J(200, { ok: 1 });
+      } catch (_) { J(400, { e: 'inválido' }); }
+    });
+    return;
+  }
+  res.writeHead(404); res.end();
+}
 function adminRoute(req, res) {
   const u = new URL(req.url, 'http://x'), k = u.searchParams.get('k') || '';
   const ok = ADMIN_KEY.length >= 8 && k.length === ADMIN_KEY.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(ADMIN_KEY));
@@ -334,6 +396,10 @@ function adminRoute(req, res) {
       grant(ac, it); return J(200, { ok: 1 });
     }
     return J(400, { e: 'ação inválida' });
+  }
+  if (u.pathname === '/admin/notify' && req.method === 'POST') {
+    pushAll().then(r => J(200, r)).catch(e => J(500, { e: e.message }));
+    return;
   }
   if (u.pathname === '/admin/backup') {
     const d = new Date().toISOString().slice(0, 10);
@@ -369,7 +435,7 @@ function adminRoute(req, res) {
     const c = CATBY.get(o.item), live = o.st === 'claimed' || o.st === 'open';
     return `<div class="o ${o.st}"><b>#${o.id} · ${esc(o.name)}</b><div>${esc(c ? c.n : o.item)} · <strong>${brl(o.cents)}</strong></div><small>${lab[o.st]} · ${new Date(o.ts).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} · código ${o.tx}</small>${live ? `<div class="b"><button onclick="act('ok',${o.id})">✅ APROVAR</button><button class="n" onclick="act('no',${o.id})">✖ RECUSAR</button></div>` : ''}</div>`;
   }).join('') || '<p>Nenhum pedido ainda.</p>';
-  const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin Loja</title><style>body{font:15px system-ui;background:#0b0e1f;color:#eef;margin:0;padding:14px}h1{font-size:20px}.o{background:#151a33;border:1px solid #2a3260;border-radius:10px;padding:10px;margin:8px 0}.o.claimed{border-color:#ffd23f}.o.paid{opacity:.6}.o.rejected,.o.expired{opacity:.4}small{color:#9aa5d6;display:block;margin:4px 0}button{background:#16a34a;color:#fff;border:0;border-radius:8px;padding:10px 14px;margin-right:8px;font-weight:700}button.n{background:#b91c1c}input,select{padding:8px;margin:3px;border-radius:6px;border:1px solid #445;background:#10142b;color:#fff}a{color:#7fc8ff}</style><h1>🛒 Pedidos da loja</h1><p>Confira no app do seu banco se entrou o <b>valor exato</b> antes de aprovar. Os centavos finais identificam o pedido.</p>${rows}<h3>Dar item manualmente</h3><input id="gn" placeholder="nome da conta"><select id="gi">${CAT.map(c => `<option value="${c.id}">${esc(c.n)}</option>`).join('')}</select><button onclick="gr()">DAR</button><h3>💾 Backup completo</h3><p>Contas, compras, patentes e pedidos. Guarde o arquivo em lugar seguro: ele contém dados dos jogadores.</p><p><a href="/admin/backup?k=${encodeURIComponent(k)}"><button type="button">⬇ BAIXAR BACKUP</button></a></p><p><small>Restaurar substitui TUDO pelos dados do arquivo (uma cópia do estado atual é guardada antes). Faça com os jogadores fora do jogo.</small></p><input type="file" id="bf" accept=".json,application/json"><button type="button" class="n" onclick="rs()">⬆ RESTAURAR</button><p><a href="/admin/export?k=${encodeURIComponent(k)}">⬇ Baixar backup das compras</a></p><script>const K=${JSON.stringify(k)};async function act(a,id){const r=await fetch('/admin/act?k='+encodeURIComponent(K)+'&a='+a+'&id='+id,{method:'POST'});const j=await r.json();if(j.ok)location.reload();else alert(j.e||'erro')}async function rs(){const f=bf.files[0];if(!f)return alert('Escolha o arquivo de backup primeiro');if(!confirm('Substituir TODAS as contas e compras atuais pelo conteúdo de '+f.name+'?'))return;const t=await f.text();const r=await fetch('/admin/restore?k='+encodeURIComponent(K),{method:'POST',body:t});const j=await r.json().catch(()=>({}));alert(j.ok?('Restaurado: '+j.contas+' contas, '+j.pedidos+' pedidos'):(j.e||'erro'));if(j.ok)location.reload()}async function gr(){const r=await fetch('/admin/act?k='+encodeURIComponent(K)+'&a=grant&name='+encodeURIComponent(gn.value)+'&item='+gi.value,{method:'POST'});const j=await r.json();alert(j.ok?'Item entregue':(j.e||'erro'))}</script>`;
+  const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin Loja</title><style>body{font:15px system-ui;background:#0b0e1f;color:#eef;margin:0;padding:14px}h1{font-size:20px}.o{background:#151a33;border:1px solid #2a3260;border-radius:10px;padding:10px;margin:8px 0}.o.claimed{border-color:#ffd23f}.o.paid{opacity:.6}.o.rejected,.o.expired{opacity:.4}small{color:#9aa5d6;display:block;margin:4px 0}button{background:#16a34a;color:#fff;border:0;border-radius:8px;padding:10px 14px;margin-right:8px;font-weight:700}button.n{background:#b91c1c}input,select{padding:8px;margin:3px;border-radius:6px;border:1px solid #445;background:#10142b;color:#fff}a{color:#7fc8ff}</style><h1>🛒 Pedidos da loja</h1><p>Confira no app do seu banco se entrou o <b>valor exato</b> antes de aprovar. Os centavos finais identificam o pedido.</p>${rows}<h3>Dar item manualmente</h3><input id="gn" placeholder="nome da conta"><select id="gi">${CAT.map(c => `<option value="${c.id}">${esc(c.n)}</option>`).join('')}</select><button onclick="gr()">DAR</button><h3>🔔 Notificação de atualização</h3><p>Avisa agora os aparelhos que ativaram as notificações (hoje: ${(DB.push || []).length}). O aviso também sai sozinho quando você sobe uma versão nova.</p><p><button type="button" onclick="nt()">🔔 AVISAR AGORA</button></p><h3>💾 Backup completo</h3><p>Contas, compras, patentes e pedidos. Guarde o arquivo em lugar seguro: ele contém dados dos jogadores.</p><p><a href="/admin/backup?k=${encodeURIComponent(k)}"><button type="button">⬇ BAIXAR BACKUP</button></a></p><p><small>Restaurar substitui TUDO pelos dados do arquivo (uma cópia do estado atual é guardada antes). Faça com os jogadores fora do jogo.</small></p><input type="file" id="bf" accept=".json,application/json"><button type="button" class="n" onclick="rs()">⬆ RESTAURAR</button><p><a href="/admin/export?k=${encodeURIComponent(k)}">⬇ Baixar backup das compras</a></p><script>const K=${JSON.stringify(k)};async function act(a,id){const r=await fetch('/admin/act?k='+encodeURIComponent(K)+'&a='+a+'&id='+id,{method:'POST'});const j=await r.json();if(j.ok)location.reload();else alert(j.e||'erro')}async function nt(){if(!confirm('Enviar a notificação de atualização para todos os inscritos?'))return;const r=await fetch('/admin/notify?k='+encodeURIComponent(K),{method:'POST'});const j=await r.json().catch(()=>({}));alert(r.ok?('Enviado: '+j.ok+' de '+j.n+' aparelhos'):'Erro')}async function rs(){const f=bf.files[0];if(!f)return alert('Escolha o arquivo de backup primeiro');if(!confirm('Substituir TODAS as contas e compras atuais pelo conteúdo de '+f.name+'?'))return;const t=await f.text();const r=await fetch('/admin/restore?k='+encodeURIComponent(K),{method:'POST',body:t});const j=await r.json().catch(()=>({}));alert(j.ok?('Restaurado: '+j.contas+' contas, '+j.pedidos+' pedidos'):(j.e||'erro'));if(j.ok)location.reload()}async function gr(){const r=await fetch('/admin/act?k='+encodeURIComponent(K)+'&a=grant&name='+encodeURIComponent(gn.value)+'&item='+gi.value,{method:'POST'});const j=await r.json();alert(j.ok?'Item entregue':(j.e||'erro'))}</script>`;
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(html);
 }
 // ==============================================================
@@ -769,4 +835,4 @@ wss.on('connection', ws => {
 
 setInterval(() => { wss.clients.forEach(ws => { if (!ws.isAlive) return ws.terminate(); ws.isAlive = false; ws.ping(); }); }, 15000);
 
-bootDB().then(() => server.listen(PORT, () => console.log('Arena PVP online na porta ' + PORT)));
+bootDB().then(() => { pushInit(); checkUpdate(); }).then(() => server.listen(PORT, () => console.log('Arena PVP online na porta ' + PORT)));
