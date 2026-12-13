@@ -262,22 +262,188 @@ const grpOf = c => c.k === 's' ? 's' : (c.g || (c.k === 'a' ? c.id : '*'));
 const eqView = a => ({ s: eqList(a, 's'), w: eqList(a, 'w'), a: eqList(a, 'a') });
 function cosOf(a) {
   if (!a) return { s: '', w: '', a: '' };
+  purge(a);
   const inv = a.inv || [], g = k => eqList(a, k).filter(i => inv.includes(i));
   const al = g('a'); if (inv.includes('a_verificado') && !al.includes('a_verificado')) al.push('a_verificado');
   return { s: g('s')[0] || '', w: g('w').join(','), a: al.join(',') };
 }
 function grant(a, item) {
+  if (item === 'bp1') { a.inv = a.inv || []; if (!a.inv.includes('bp1')) a.inv.push('bp1'); save(); return; }
   a.inv = a.inv || []; if (!a.inv.includes(item)) a.inv.push(item); a.eq = a.eq || {};
   const c = CATBY.get(item);
   if (c) { const l = eqList(a, c.k); if (!l.some(i => { const d = CATBY.get(i); return d && grpOf(d) === grpOf(c); })) l.push(item); a.eq[c.k] = l; }
   save();
+}
+
+/* ===== missões diárias, moedas e caixas ===== */
+// [id, nome, meta, moedas]
+const MIS = [
+  ['k', 'Abater 25 inimigos', 25, 30],
+  ['hs', 'Acertar 10 tiros na cabeça', 10, 40],
+  ['rw', 'Vencer 8 rounds', 8, 40],
+  ['mp', 'Terminar 4 partidas', 4, 40],
+  ['mw', 'Vencer 2 partidas', 2, 50],
+  ['sk', 'Usar habilidades de herói 15 vezes', 15, 20],
+];
+const MIS_BONUS = 60;
+const BOXES = [
+  { id: 'c', n: 'CAIXA COMUM', p: 100, a: .55, b: .10, pm: .03 },
+  { id: 'e', n: 'CAIXA ÉPICA', p: 300, a: .30, b: .30, pm: .10 },
+];
+// itens exclusivos das caixas: [id, tipo, nome, raridade, cor]
+const BX = [
+  ['w_camo', 'w', 'Camuflado Floresta', 'COMUM', '#4f7a2e'],
+  ['w_carvao', 'w', 'Carbono Negro', 'COMUM', '#2b2f36'],
+  ['w_neon', 'w', 'Neon Rosa', 'RARO', '#ff3fa4'],
+  ['w_gelo', 'w', 'Gelo Polar', 'RARO', '#7fd8ff'],
+  ['w_sangue', 'w', 'Sangue Vivo', 'RARO', '#c4121f'],
+  ['w_ouro', 'w', 'Ouro Maciço', 'ÉPICO', '#f0b72a'],
+  ['w_roxo', 'w', 'Ametista', 'ÉPICO', '#9b4dff'],
+  ['a_aureola', 'a', 'Auréola Sagrada', 'RARO', '#ffe27a'],
+  ['a_chifres', 'a', 'Chifres do Capeta', 'RARO', '#ff3b2f'],
+  ['a_cartola', 'a', 'Cartola de Luxo', 'ÉPICO', '#8a63ff'],
+  ['a_orbitas', 'a', 'Órbitas Arcanas', 'ÉPICO', '#3ee0ff'],
+].map(x => ({ id: x[0], k: x[1], n: x[2], p: 0, d: 'Item de caixa' + (x[1] === 'a' ? ' (temporário)' : ''), r: x[3], g: '', col: x[4], tmp: x[1] === 'a' }));
+const BXBY = new Map(BX.map(c => [c.id, c]));
+BX.forEach(c => CATBY.set(c.id, c));
+const dayKey = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+function purge(a) {
+  if (!a || !a.tmp) return;
+  const now = Date.now();
+  for (const id of Object.keys(a.tmp)) {
+    if (a.tmp[id] > now) continue;
+    delete a.tmp[id];
+    if (a.inv) a.inv = a.inv.filter(i => i !== id);
+    if (a.eq) for (const k of Object.keys(a.eq)) { const l = eqList(a, k).filter(i => i !== id); a.eq[k] = l; }
+    save();
+  }
+}
+function msOf(a) {
+  const d = dayKey();
+  if (!a.ms || a.ms.d !== d) a.ms = { d, p: {}, c: {}, b: 0 };
+  return a.ms;
+}
+function mis(p, k, n) {
+  const a = p && p.acct; if (!a) return;
+  const g = MIS.find(x => x[0] === k); if (!g) return;
+  bpx(a, (BPX[k] || 0) * (n || 1));
+  const m = msOf(a); m.p[k] = Math.min(g[2], (m.p[k] || 0) + (n || 1)); save();
+}
+function misAll(r, fn) { for (const p of r.list()) if (p.acct && p.in) fn(p); }
+function msView(a) {
+  purge(a); const m = msOf(a);
+  const list = MIS.map(x => ({ id: x[0], n: x[1], g: x[2], c: x[3], p: m.p[x[0]] || 0, d: m.c[x[0]] ? 1 : 0 }));
+  const inv = (a.inv || []).map(i => BXBY.get(i)).filter(Boolean).map(c => ({ id: c.id, k: c.k, n: c.n, r: c.r, col: c.col, exp: c.tmp ? ((a.tmp || {})[c.id] || 0) : 0, perm: c.tmp && !(a.tmp || {})[c.id] ? 1 : 0 }));
+  return { t: 'ms', coins: a.coins | 0, day: m.d, list, bonus: { c: MIS_BONUS, d: m.b ? 1 : 0, ok: MIS.every(x => (m.p[x[0]] || 0) >= x[2]) ? 1 : 0 }, boxes: BOXES.map(b => ({ id: b.id, n: b.n, p: b.p, pm: b.pm, a: b.a, b: b.b })), items: inv, eq: eqView(a), next: Date.parse(m.d + 'T03:00:00Z') + 86400e3 };
+}
+function openBox(a, bid) {
+  const b = BOXES.find(x => x.id === bid); if (!b) return null;
+  if ((a.coins | 0) < b.p) return null;
+  a.coins -= b.p;
+  const R = Math.random(), A = BX.filter(c => c.k === 'w' && c.r !== 'ÉPICO'), B = BX.filter(c => c.k === 'w' && c.r === 'ÉPICO'), C = BX.filter(c => c.k === 'a');
+  let it;
+  if (R < b.b) it = B[Math.floor(Math.random() * B.length)];
+  else if (R < b.b + b.a) it = A[Math.floor(Math.random() * A.length)];
+  else it = C[Math.floor(Math.random() * C.length)];
+  if (it === undefined) it = A[0];
+  a.inv = a.inv || []; a.eq = a.eq || {};
+  const res = { id: it.id, k: it.k, n: it.n, r: it.r, col: it.col, dup: 0, coins: 0, days: 0 };
+  if (it.tmp) {
+    const q = Math.random(), epic = b.id === 'e';
+    const days = epic ? (q < .5 ? 3 : q < .85 ? 7 : 15) : (q < .6 ? 1 : q < .9 ? 3 : 7);
+    a.tmp = a.tmp || {};
+    if (Math.random() < b.pm || (a.inv.includes(it.id) && !a.tmp[it.id])) {
+      // permanente (sorte) — ou já é permanente: vira moedas
+      if (a.inv.includes(it.id) && !a.tmp[it.id]) { res.dup = 1; res.coins = Math.round(b.p * .4); a.coins += res.coins; }
+      else { delete a.tmp[it.id]; res.perm = 1; }
+    } else {
+      const base = Math.max(Date.now(), a.tmp[it.id] || 0);
+      a.tmp[it.id] = base + days * 86400e3; res.days = days;
+      if (a.inv.includes(it.id)) res.dup = 1;
+    }
+  } else if (a.inv.includes(it.id)) { res.dup = 1; res.coins = Math.round(b.p * .4); a.coins += res.coins; }
+  if (!a.inv.includes(it.id)) a.inv.push(it.id);
+  const l = eqList(a, it.k);
+  if (!l.some(i => { const d = CATBY.get(i); return d && grpOf(d) === grpOf(it); })) { l.push(it.id); a.eq[it.k] = l; }
+  save();
+  return res;
+}
+function misMsg(ws, m) {
+  const out = o => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
+  ws.shN = (ws.shN || 0) + 1; if (ws.shN > 300) { ws.close(); return; }
+  const a = byTok.get(String(m.tok || ''));
+  if (!a) return out({ t: 'autherr', m: 'Entre na sua conta ranqueada para usar as missões' });
+  purge(a);
+  if (m.t === 'bp') return out(bpView(a));
+  if (m.t === 'bpc') {
+    const l = m.l | 0, tr = m.tr === 'f' ? 'f' : 'p', b = bpOf(a), r = BPR[l - 1];
+    if (r && l <= Math.floor((b.x | 0) / BP_XP) && !b[tr][l] && r[tr] && (tr === 'f' || (a.inv || []).includes(BP_ID))) {
+      b[tr][l] = 1; const w = r[tr];
+      if (w.c) a.coins = (a.coins | 0) + w.c; else if (w.i) giveItem(a, w.i);
+      save();
+    }
+    return out(bpView(a));
+  }
+  if (m.t === 'ms') return out(msView(a));
+  if (m.t === 'msc') {
+    const ms = msOf(a);
+    if (m.id === 'bonus') {
+      if (!ms.b && MIS.every(x => (ms.p[x[0]] || 0) >= x[2])) { ms.b = 1; a.coins = (a.coins | 0) + MIS_BONUS; bpx(a, 50); save(); }
+    } else {
+      const g = MIS.find(x => x[0] === String(m.id || ''));
+      if (g && !ms.c[g[0]] && (ms.p[g[0]] || 0) >= g[2]) { ms.c[g[0]] = 1; a.coins = (a.coins | 0) + g[3]; bpx(a, 25); save(); }
+    }
+    return out(msView(a));
+  }
+  if (m.t === 'box') {
+    const r = openBox(a, String(m.b || ''));
+    if (!r) return out(Object.assign(msView(a), { err: 'Moedas insuficientes' }));
+    return out(Object.assign(msView(a), { t: 'boxr', res: r }));
+  }
+}
+
+/* ===== passe de batalha (pago, via Pix) ===== */
+const BP_ID = 'bp1', BP_PRICE = 2999, BP_LV = 30, BP_XP = 120, BP_END = Date.parse('2027-03-01T03:00:00Z'), BP_NAME = 'Passe de Batalha · Temporada 1';
+const BPI = [
+  ['w_bp_cromo', 'w', 'Cromo Espelhado', 'LENDÁRIO', '#dfe8f2'],
+  ['w_bp_galaxia', 'w', 'Galáxia', 'LENDÁRIO', '#6a4cff'],
+  ['w_bp_fogo', 'w', 'Fogo Infernal', 'LENDÁRIO', '#ff5a1a'],
+  ['w_bp_esmeralda', 'w', 'Esmeralda Real', 'LENDÁRIO', '#19c46b'],
+  ['w_bp_obsidiana', 'w', 'Obsidiana Sombria', 'LENDÁRIO', '#3a2a66'],
+  ['a_bp_anel', 'a', 'Anel Galáctico', 'LENDÁRIO', '#3ee0ff'],
+  ['a_bp_espinhos', 'a', 'Coroa de Espinhos', 'LENDÁRIO', '#ff3b4f'],
+  ['s_bp_fantasma', 's', 'Soldado Fantasma', 'LENDÁRIO', '#9fb0c8'],
+  ['s_bp_imperador', 's', 'Imperador Dourado', 'LENDÁRIO', '#f0c040'],
+].map(x => ({ id: x[0], k: x[1], n: x[2], p: 0, d: 'Passe de Batalha', r: x[3], g: '', col: x[4], tmp: false }));
+BPI.forEach(c => { CATBY.set(c.id, c); BXBY.set(c.id, c); });
+CATBY.set(BP_ID, { id: BP_ID, k: 'p', n: BP_NAME, p: BP_PRICE, d: 'Passe de Batalha', r: 'LENDÁRIO', g: '' });
+const BP_IT = { 2: 'w_bp_cromo', 4: 'a_bp_anel', 6: 'w_bp_galaxia', 9: 'w_bp_fogo', 10: 's_bp_fantasma', 13: 'a_bp_espinhos', 18: 'w_bp_esmeralda', 22: 'w_bp_obsidiana', 30: 's_bp_imperador' };
+const BPR = [];
+for (let l = 1; l <= BP_LV; l++) {
+  const it = BP_IT[l] ? BXBY.get(BP_IT[l]) : null;
+  BPR.push({ l, p: it ? { i: it.id, n: it.n, k: it.k, col: it.col } : { c: Math.round((50 + 5 * l) / 10) * 10 }, f: l % 5 === 0 ? { c: 50 } : null });
+}
+const BPX = { k: 4, hs: 2, rw: 6, mp: 20, mw: 15, sk: 1 };
+function bpOf(a) { if (!a.bp) a.bp = { x: 0, p: {}, f: {} }; return a.bp; }
+function bpx(a, n) { if (Date.now() > BP_END) return; const b = bpOf(a); b.x = Math.min(BP_LV * BP_XP, (b.x | 0) + n); }
+function giveItem(a, id) {
+  const it = CATBY.get(id); if (!it) return;
+  a.inv = a.inv || []; a.eq = a.eq || {};
+  if (!a.inv.includes(id)) a.inv.push(id);
+  const l = eqList(a, it.k);
+  if (!l.some(i => { const d = CATBY.get(i); return d && grpOf(d) === grpOf(it); })) { l.push(id); a.eq[it.k] = l; }
+}
+function bpView(a) {
+  const b = bpOf(a), own = (a.inv || []).includes(BP_ID) ? 1 : 0, lv = Math.min(BP_LV, Math.floor((b.x | 0) / BP_XP));
+  const o = DB.orders.find(x => x.acc === a.id && x.item === BP_ID && (x.st === 'open' || x.st === 'claimed'));
+  return { t: 'bp', own, xp: b.x | 0, lv, per: BP_XP, max: BP_LV, name: BP_NAME, end: BP_END, price: BP_PRICE, coins: a.coins | 0, rows: BPR.map(r => ({ l: r.l, p: r.p, f: r.f, cp: b.p[r.l] ? 1 : 0, cf: b.f[r.l] ? 1 : 0 })), ord: o ? ordView(o) : null, pix: !!PIX_KEY };
 }
 function shopMsg(ws, m) {
   const out = o => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
   ws.shN = (ws.shN || 0) + 1; if (ws.shN > 300) { ws.close(); return; }
   const a = byTok.get(String(m.tok || ''));
   if (!a) return out({ t: 'autherr', m: 'Entre na sua conta ranqueada para usar a loja' });
-  expireOrders();
+  expireOrders(); purge(a);
   const mine = () => DB.orders.filter(o => o.acc === a.id).slice(-12).map(ordView);
   const state = () => out({ t: 'shop', cat: CAT, inv: a.inv || [], eq: eqView(a), orders: mine(), pix: !!PIX_KEY });
   if (m.t === 'shop') return state();
@@ -549,7 +715,7 @@ class Room {
     if (o) o.dm = (o.dm || 0) + Math.max(0, Math.min(raw, v.hp));
     v.hp -= amt;
     const out = { t: 'dmg', v: v.id, k: o ? o.id : 0, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: 0, fr: 1 };
-    if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; o.uc = Math.min(100, (o.uc || 0) + 15); } }
+    if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; mis(o, 'k'); o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; o.uc = Math.min(100, (o.uc || 0) + 15); } }
     this.all(out);
     if (!v.alive) { this.sendRoster(); this.check(); if (this.phase !== 'live') return false; }
     return true;
@@ -611,10 +777,10 @@ class Room {
   endRound(w) {
     if (this.phase !== 'live') return;
     this.phase = 'between';
-    if (w >= 0) this.sc[w]++;
+    if (w >= 0) { this.sc[w]++; misAll(this, q => { if (q.team === w) mis(q, 'rw'); }); }
     this.all({ t: 'rend', w, sc: this.sc });
     if (this.sc[0] >= WINS || this.sc[1] >= WINS) {
-      this.phase = 'over';
+      this.phase = 'over'; { const wt = this.sc[0] >= WINS ? 0 : 1; misAll(this, q => { mis(q, 'mp'); if (q.team === wt) mis(q, 'mw'); }); }
       if (this.ranked && !this.closed) { this.closed = true; applyRanked(this, this.sc[0] >= WINS ? 0 : 1); }
       this.timer = setTimeout(() => { if (this.ranked) this.all({ t: 'rkclose' }); else this.resetToLobby(); }, this.ranked ? 9000 : OVER_WAIT);
     } else this.timer = setTimeout(() => this.startRound(), BETWEEN);
@@ -669,7 +835,7 @@ class Room {
         if (o) o.dm = (o.dm || 0) + Math.max(0, Math.min(raw, v.hp));
         v.hp -= amt;
         const out = { t: 'dmg', v: v.id, k: o ? o.id : 0, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: 0, fr: 1 };
-        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; } }
+        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; mis(o, 'k'); o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; } }
         this.all(out);
         if (!v.alive) { this.sendRoster(); this.check(); if (this.phase !== 'live') return; }
       }
@@ -774,7 +940,7 @@ class Room {
         p.uc = Math.min(100, (p.uc || 0) + raw / 2.5);
         v.hp -= amt;
         const out = { t: 'dmg', v: v.id, k: p.id, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: knife ? 1 : 0 };
-        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; p.k++; p.ar = Math.min(100, p.ar + 12); p.uc = Math.min(100, (p.uc || 0) + 15); out.hp = 0; out.kar = p.ar; }
+        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; p.k++; mis(p, 'k'); if (m.hd && !knife) mis(p, 'hs'); p.ar = Math.min(100, p.ar + 12); p.uc = Math.min(100, (p.uc || 0) + 15); out.hp = 0; out.kar = p.ar; }
         this.all(out);
         if (!v.alive) { this.sendRoster(); this.check(); }
         break;
@@ -784,7 +950,7 @@ class Room {
         const now = Date.now(), h = p.h | 0;
         if (m.k === 's') {
           if (now < (p.cdS || 0)) { this.sendAb(p); break; }
-          p.cdS = now + HERO_CD[h] * 1000;
+          p.cdS = now + HERO_CD[h] * 1000; mis(p, 'sk');
           if (h === 0) { p.dashU = now + 450; this.all({ t: 'fx', id: p.id, k: 'dash' }, p); }
           else if (h === 1) { p.sh = 60; p.shU = now + 6000; this.all({ t: 'fx', id: p.id, k: 'sh', d: 6 }); }
           else if (h === 2) {
@@ -826,6 +992,7 @@ wss.on('connection', ws => {
     if (!pl) {
       if (['cfg', 'lb', 'tok', 'reg', 'login', 'glogin', 'prof'].includes(m.t)) { authMsg(ws, m); return; }
       if (['shop', 'buy', 'claim', 'equip'].includes(m.t)) { shopMsg(ws, m); return; }
+      if (['ms', 'msc', 'box', 'bp', 'bpc'].includes(m.t)) { misMsg(ws, m); return; }
       if (m.t === 'queue') { qJoin(ws, m); return; }
       if (m.t === 'unq') { qLeave(ws); return; }
       if (m.t === 'rooms') {
