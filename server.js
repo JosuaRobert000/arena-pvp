@@ -534,7 +534,7 @@ class Room {
     this.sendRoster();
     for (const p of this.players.values()) if (p.in) this.sendAb(p);
   }
-  sendAb(p) { this.send(p, { t: 'abs', h: p.h | 0, s: Math.max(0, Math.ceil(((p.cdS || 0) - Date.now()) / 100) / 10), u: Math.floor(p.uc || 0) }); }
+  sendAb(p) { this.send(p, { t: 'abs', v: 163, h: p.h | 0, s: Math.max(0, Math.ceil(((p.cdS || 0) - Date.now()) / 100) / 10), u: Math.floor(p.uc || 0) }); }
   // escudo / fortaleza reduzem o dano recebido
   mod(v, amt, now) {
     if (now < (v.fort || 0)) amt *= .5;

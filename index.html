@@ -801,7 +801,23 @@ function warehouse(cx,cz,L,Wd,H){const t=.6,gap=5,seg=(Wd-gap)/2,HP=H+.9;
   if(H>4.3)bxm(cx+s*(L/2-t/2),(H+4.2)/2,cz,t,H-4.2,gap,RM,4);for(const u of[-1,1])bxm(cx+s*(L/2),2.1,cz+u*(gap/2),.3,4.2,.3,DKM)}
  // telhado plano jogavel (deck) + coberturas em cima
  bxm(cx,H-.15,cz,L,.3,Wd,RFM);WC.push({x0:cx-L/2,x1:cx+L/2,z0:cz-Wd/2,z1:cz+Wd/2,h:H,c:1,pf:1});
- for(const [x,z,w,d] of[[-6,-2.6,3.2,1.2],[6,2.6,3.2,1.2],[0,0,1.6,1.6],[-8.5,3,1.4,1.4],[8.5,-3,1.4,1.4]]){bxm(cx+x,H+.6,cz+z,w,1.2,d,RM,4);hb(cx+x,cz+z,w,d,H+1.2);const o=WL[WL.length-1];o.y0=H;o.c=1;WC.push(o)}}
+ for(const [x,z,l,a] of[[-6,-2.6,4.4,0],[6,2.6,4.4,0],[0,0,3.4,1],[-8.5,3,3.4,1],[8.5,-3,3.4,1]])roofWall(cx+x,cz+z,l,a,H);
+ // parapeito do galpao: da pra pular por cima (borda do telhado)
+ for(const w of WL.slice()){if(Math.abs(w.h-(H+.9))<.01&&!w.c&&!w.y0&&!w.dr){w.c=1;WC.push(w)}}}
+const RWG=new T.MeshPhongMaterial({color:0x7fd0e6,shininess:120,specular:0xffffff,transparent:true,opacity:.3,depthWrite:false}),RWB=MM({color:0x20242c}),RWL=[];
+function roofWall(cx,cz,len,ax,H){const T2=.5,SL=.85,HD=1.5,TOP=1.75;
+ function bx(u,y0,y1,w,mat,solid,sill){const sx=ax?T2:w,sz=ax?w:T2,X=cx+(ax?0:u),Z=cz+(ax?u:0),m=bxm(X,H+(y0+y1)/2,Z,sx,y1-y0,sz,mat,mat===RM?4:0);
+  if(solid){hb(X,Z,sx,sz,H+y1);const o=WL[WL.length-1];o.y0=H;if(sill){o.c=1;WC.push(o)}}return m}
+ bx(0,0,SL,len,RM,1,1);
+ bx(-len/2+.25,SL,TOP,.5,RM,1);bx(len/2-.25,SL,TOP,.5,RM,1);
+ const mid=len>4;if(mid)bx(0,SL,TOP,.4,RM,1);
+ bx(0,HD,TOP,len-1,RM,0);
+ bxm(cx,H+TOP+.06,cz,ax?T2+.2:len+.2,.12,ax?len+.2:T2+.2,CAPM);
+ const nw=mid?2:1,ww=(len-1-(mid?.4:0))/nw;
+ for(let k=0;k<nw;k++){const u=mid?(k?1:-1)*(.2+ww/2):0,X=cx+(ax?0:u),Z=cz+(ax?u:0);
+  const g=bxm(X,H+(SL+HD)/2,Z,ax?.06:ww,HD-SL,ax?ww:.06,RWG);
+  const b=bxm(X,H+HD,Z,ax?.12:ww-.1,.01,ax?ww-.1:.12,RWB);RWL.push({b:b,y:H+HD,ph:Math.random()*6.28+k,sp:.5+Math.random()*.6,max:HD-SL-.1})}}
+setInterval(function(){const t=performance.now()/1000;RWG.opacity=.24+.1*Math.sin(t*1.7);for(let i=0;i<RWL.length;i++){const r=RWL[i],f=.5+.5*Math.sin(t*r.sp+r.ph),h=.01+r.max*f*.8;r.b.scale.y=h/.01;r.b.position.y=r.y-h/2}},80);
 function house(cx,cz,w,d,h){bxm(cx,h/2,cz,w,h,d,BR,4);bxm(cx,h*.6,cz,w+.06,1.1,d+.06,DKM);
  bxm(cx,h+.12,cz,w+.5,.24,d+.5,RFM,4);hb(cx,cz,w,d,h+.24)}
 function contS(x,z,rot,a,b){cont(x,z,rot,a);cont(x,z,rot,b);const g=S.children[S.children.length-1];g.position.y=3.64;WL[WL.length-1].h=7.3;WL[WL.length-2].h=7.3}
@@ -1664,7 +1680,7 @@ h1.lxh .c::before{background:linear-gradient(#2dd8ff,#2dd8ff);-webkit-background
 #lxtip{font-size:.8em;color:#aebbe0;letter-spacing:.08em;min-height:1.3em;transition:opacity .5s;text-shadow:0 1px 3px #000}
 #lob #rl{margin:0;width:100%}#lob #rll{max-height:clamp(3.2em,15vh,9em)}
 @media (max-aspect-ratio:1/1){#lob .vsbox.lx{height:auto;max-height:98vh;overflow:auto}.lx-grid{grid-template-columns:1fr}.lx-mid{order:-1}.lx-tiles,#lob .lxsilw{display:none}.lx-ch{top:0}#lob h1.lxh{font-size:min(10vw,52px)}.lx-top{flex-wrap:wrap}}
-</style><div class="vsbox lx"><div class="lx-top"><div class="pvtag">ONLINE · 5 CONTRA 5 · v163</div><div class="sn" id="lxseason"></div></div>
+</style><div class="vsbox lx"><div class="lx-top"><div class="pvtag">ONLINE · 5 CONTRA 5 · v165</div><div class="sn" id="lxseason"></div></div>
 <div class="lx-grid"><div class="lx-col L"><label>JOGADOR</label><div class="pvf vb"><input id="lbn" placeholder="SEU NOME" maxlength="14" autocomplete="off"><i id="vfb"></i></div><div class="lx-card" id="lxacc"></div><div class="lx-tiles"><div><b>5 × 5</b><span>MODO</span></div><div><b>9</b><span>RODADAS · 1º A 5</span></div><div><b>4:00</b><span>POR RODADA</span></div><div><b>5</b><span>ARMAS</span></div></div></div>
 <div class="lx-mid"><svg class="lx-ch" viewBox="0 0 200 200"><g fill="none" stroke="#fff" stroke-width="1.5"><circle cx="100" cy="100" r="74"/><circle cx="100" cy="100" r="52" stroke-dasharray="4 8"/><circle cx="100" cy="100" r="6"/></g><g stroke="#ffd23f" stroke-width="3"><path d="M100 4v34M100 162v34M4 100h34M162 100h34"/></g></svg>
 <h1 class="lxh"><span class="a">ARENA</span><span class="c" data-t="CRÍTICA">CRÍTICA</span></h1><div class="lx-sub">TIRO TÁTICO · MULTIPLAYER</div><div class="vsm">VS<i class="a"></i><i class="c"></i></div><button id="lbg">ENTRAR NA ARENA</button><button id="rkb" type="button">🏆 RANQUEADO</button><button id="shopb" type="button">🛒 LOJA</button><button id="lbo" type="button">🎯 ÁREA DE TREINO</button><button id="pwab" type="button" style="display:none">📲 INSTALAR APP</button><div id="lbs"></div></div>
@@ -2719,7 +2735,7 @@ function bomb(x,z,d){var m=new THREE.Mesh(new THREE.CircleGeometry(5,40),new THR
 function rmB(e,key,only){var m=e[key];if(!m||(only&&only!==m))return;if(e.m)e.m.remove(m);m.geometry.dispose();m.material.dispose();e[key]=null}
 function bubble(e,col,d,key){if(!e||!e.m)return;rmB(e,key);var m=new THREE.Mesh(new THREE.SphereGeometry(1.15,16,12),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.2,depthWrite:false}));m.position.y=.95;e.m.add(m);e[key]=m;setTimeout(function(){rmB(e,key,m)},d*1000)}
 window.hrNet=function(m){var now=performance.now();
- if(m.t=='abs'){ab.got=1;ab.h=m.h|0;ab.sT=now+m.s*1000;ab.u=m.u;return}
+ if(m.t=='abs'){if(m.v!==163&&!ab.old){ab.old=1;toast('SERVIDOR ANTIGO: envie o server.js v163 pro GitHub (as habilidades só funcionam com ele)')}ab.got=1;ab.h=m.h|0;ab.sT=now+m.s*1000;ab.u=m.u;return}
  if(m.t=='hp'){var v=ent(m.v);if(v){v.hp=m.hp;v.ar=m.ar;hud()}return}
  if(m.t=='mark'){for(var i=0;i<m.ids.length;i++){var q=ent(m.ids[i]);if(q)q.mk=now+m.d*1000}return}
  var e=ent(m.id);if(!e)return;
