@@ -138,7 +138,15 @@ function newAcc(name, extra) {
 function newTok(a) { const t = crypto.randomBytes(24).toString('hex'); a.tks.push(t); if (a.tks.length > 5) byTok.delete(a.tks.shift()); byTok.set(t, a); save(); return t; }
 const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('hex');
 const cleanName = n => String(n || '').replace(/[^\p{L}\p{N} _\-.]/gu, '').trim().slice(0, 14);
-const lvOf = a => { const xp = Math.max(0, (a.k | 0) * 10 + (a.w | 0) * 60 + (a.l | 0) * 25), lv = Math.min(100, Math.floor(Math.sqrt(xp / 50)) + 1); return { lv, xp, lo: 50 * (lv - 1) * (lv - 1), hi: lv >= 100 ? 0 : 50 * lv * lv }; };
+// XP da conta: ganho em QUALQUER partida (rank ou casual), missões e bônus. O nível sobe a cada marco; subir de nível dá moedas.
+const XPV = { k: 10, hs: 5, rw: 8, mp: 40, mw: 60, sk: 1 };
+function gainXp(a, n, p) {
+  if (!a || !(n > 0)) return;
+  const before = lvOf(a).lv; a.xp = (a.xp | 0) + n; if (p) p.xpg = (p.xpg | 0) + n;
+  const after = lvOf(a).lv;
+  if (after > before) { try { sockSend(a.id, { t: 'lvup', lv: after }); } catch (_) { } }
+}
+const lvOf = a => { const xp = Math.max(0, (a.k | 0) * 10 + (a.w | 0) * 60 + (a.l | 0) * 25 + (a.xp | 0)), lv = Math.min(100, Math.floor(Math.sqrt(xp / 50)) + 1); return { lv, xp, lo: 50 * (lv - 1) * (lv - 1), hi: lv >= 100 ? 0 : 50 * lv * lv }; };
 const profOf = a => { roll(a); const t = tierOf(a.pr), nx = TIERS[t + 1]; return { name: a.name, pr: a.pr, tier: t, tn: TIERS[t][1], lo: TIERS[t][0], nx: nx ? nx[0] : null, w: a.w, l: a.l, k: a.k, d: a.d, sw: a.sw, sl: a.sl, season: a.season, days: seasonDays(), hist: a.hist || [], google: !!a.gid, inv: a.inv || [], eq: eqView(a) }; };
 function leaderboard() {
   const s = seasonId();
@@ -256,7 +264,7 @@ function applyRanked(r, winTeam) {
     if (!won && r.left && r.left[p.team]) d = -Math.round(Math.abs(d) * Math.max(0, 1 - 0.25 * r.left[p.team])) || 0;
     if (a.pr + d < 0) d = -a.pr;
     roll(a); a.pr += d; if (won) { a.w++; a.sw++; } else { a.l++; a.sl++; } a.k += p.k; a.d += p.d;
-    p.prd = d;
+    p.prd = d; gainXp(a, won ? 50 : 20, p);
     r.send(p, { t: 'rank', won, d, pf, st: { k: p.k, d: p.d, dm: Math.round(p.dm || 0) }, prof: profOf(a) });
   }
   save();
@@ -367,8 +375,13 @@ const BX = [
 BX.push({ id: 'a_pf_bn_soldado', k: 'a', n: 'Banner Soldado', p: 0, d: 'Banner de perfil exclusivo de caixa', r: 'ÉPICO', g: '', col: '#0a5ad8', tmp: false, pf: true, pfk: 'bn', pfv: 'soldado', pc: .4 });
 BX.push({ id: 'a_pf_bn_arena', k: 'a', n: 'Banner Arena Crítica', p: 0, d: 'Banner de perfil exclusivo de caixa', r: 'LENDÁRIO', g: '', col: '#2a8bff', tmp: false, pf: true, pfk: 'bn', pfv: 'arena', pc: .4 });
 BX.push({ id: 'a_pf_av_alvo', k: 'a', n: 'Avatar Alvo', p: 0, d: 'Avatar de perfil exclusivo de caixa', r: 'LENDÁRIO', g: '', col: '#ffc61a', tmp: false, pf: true, pfk: 'av', pfv: 'alvo', pc: .15 });
+const LVI = [
+  { id: 'a_pf_bn_nv100', k: 'a', n: 'Banner Nível 100', p: 0, d: 'Banner de perfil exclusivo: recompensa do nível 100', r: 'LENDÁRIO', g: '', col: '#ffb81f', tmp: false, pf: true, pfk: 'bn', pfv: 'nv100b', pc: 0 },
+  { id: 'a_pf_av_nv100', k: 'a', n: 'Avatar Nível 100', p: 0, d: 'Avatar de perfil exclusivo: recompensa do nível 100', r: 'LENDÁRIO', g: '', col: '#ffb81f', tmp: false, pf: true, pfk: 'av', pfv: 'nv100a', pc: 0 },
+];
 const BXBY = new Map(BX.map(c => [c.id, c]));
 BX.forEach(c => CATBY.set(c.id, c));
+LVI.forEach(c => CATBY.set(c.id, c));
 const dayKey = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 function purge(a) {
   if (!a || !a.tmp) return;
@@ -390,7 +403,9 @@ function mis(p, k, n) {
   const a = p && p.acct; if (!a) return;
   const g = MIS.find(x => x[0] === k); if (!g) return;
   bpx(a, (BPX[k] || 0) * (n || 1));
-  const m = msOf(a); m.p[k] = Math.min(g[2], (m.p[k] || 0) + (n || 1)); save();
+  gainXp(a, (XPV[k] || 0) * (n || 1), p);
+  const m = msOf(a);
+  if (k === 'mw' && !m.xw) { m.xw = 1; gainXp(a, 100, p); } m.p[k] = Math.min(g[2], (m.p[k] || 0) + (n || 1)); save();
 }
 function misAll(r, fn) { for (const p of r.list()) if (p.acct && p.in) fn(p); }
 function msView(a) {
@@ -433,6 +448,28 @@ function openBox(a, bid) {
   save();
   return res;
 }
+/* ===== recompensas de nível da conta (2 a 100): moedas todo nível + itens em marcos ===== */
+const LVSP = {
+  10: { i: 'a_aureola', d: 3 }, 15: { i: 'a_pf_bn_soldado' }, 20: { i: 'a_chifres', d: 7 }, 25: { i: 'a_cartola', d: 3 },
+  30: { i: 'w_sangue', c: 100 }, 35: { i: 'a_orbitas', d: 3 }, 40: { i: 'a_aureola', c: 50 }, 50: { i: ['a_pf_bn_arena', 'a_pf_av_alvo'], c: 400 },
+  55: { i: 'a_chifres' }, 60: { i: 'w_ouro', c: 150 }, 65: { i: 'a_cartola' }, 70: { i: 'a_orbitas', c: 50 }, 80: { c: 100 },
+  90: { i: 'w_roxo', c: 200 }, 100: { i: ['a_pf_bn_nv100', 'a_pf_av_nv100'], c: 100 },
+};
+function lvrOf(l) { const sp = LVSP[l] || {}; return { l, is: [].concat(sp.i || []), c: sp.c !== undefined ? sp.c : (l % 10 === 0 ? 50 : l % 5 === 0 ? 20 : 5), d: sp.d | 0 }; }
+function lvrRows() { const r = []; for (let l = 2; l <= 100; l++) { const x = lvrOf(l); x.its = x.is.map(id => CATBY.get(id)).filter(Boolean).map(it => ({ id: it.id, k: it.k, n: it.n, r: it.r, col: it.col })); r.push(x); } return r; }
+function lvrClaim(a, l) {
+  a.lrc = a.lrc || {}; if (l < 2 || l > 100 || a.lrc[l] || l > lvOf(a).lv) return false;
+  const x = lvrOf(l); a.lrc[l] = 1; a.coins = (a.coins | 0) + x.c;
+  for (const iid of x.is) {
+    const it = CATBY.get(iid); if (!it) continue;
+    a.inv = a.inv || []; a.eq = a.eq || {};
+    if (it.pf) { if (!a.inv.includes(iid)) a.inv.push(iid); }
+    else if (x.d) { a.tmp = a.tmp || {}; if (!(a.inv.includes(iid) && !a.tmp[iid])) { a.tmp[iid] = Math.max(Date.now(), a.tmp[iid] || 0) + x.d * 86400e3; giveItem(a, iid); } }
+    else { if (a.tmp) delete a.tmp[iid]; giveItem(a, iid); }
+  }
+  return true;
+}
+function lvrView(a) { const L = lvOf(a); return { t: 'lvr', lv: L.lv, xp: L.xp, lo: L.lo, hi: L.hi, cl: Object.keys(a.lrc || {}).map(Number), rows: lvrRows(), coins: a.coins | 0 }; }
 function misMsg(ws, m) {
   const out = o => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
   ws.shN = (ws.shN || 0) + 1; if (ws.shN > 300) { ws.close(); return; }
@@ -449,14 +486,19 @@ function misMsg(ws, m) {
     }
     return out(bpView(a));
   }
+  if (m.t === 'lvr') return out(lvrView(a));
+  if (m.t === 'lvc') {
+    if (m.l === 'all') { const lv = lvOf(a).lv; for (let l = 2; l <= lv; l++) lvrClaim(a, l); } else lvrClaim(a, m.l | 0);
+    save(); return out(lvrView(a));
+  }
   if (m.t === 'ms') return out(msView(a));
   if (m.t === 'msc') {
     const ms = msOf(a);
     if (m.id === 'bonus') {
-      if (!ms.b && MIS.every(x => (ms.p[x[0]] || 0) >= x[2])) { ms.b = 1; a.coins = (a.coins | 0) + MIS_BONUS; bpx(a, 50); save(); }
+      if (!ms.b && MIS.every(x => (ms.p[x[0]] || 0) >= x[2])) { ms.b = 1; a.coins = (a.coins | 0) + MIS_BONUS; bpx(a, 50); gainXp(a, 120); save(); }
     } else {
       const g = MIS.find(x => x[0] === String(m.id || ''));
-      if (g && !ms.c[g[0]] && (ms.p[g[0]] || 0) >= g[2]) { ms.c[g[0]] = 1; a.coins = (a.coins | 0) + g[3]; bpx(a, 25); save(); }
+      if (g && !ms.c[g[0]] && (ms.p[g[0]] || 0) >= g[2]) { ms.c[g[0]] = 1; a.coins = (a.coins | 0) + g[3]; bpx(a, 25); gainXp(a, 30); save(); }
     }
     return out(msView(a));
   }
@@ -802,7 +844,7 @@ class Room {
     return amt;
   }
   rec(v, o) { if (!o || o.id === v.id) return; (v.dbs = v.dbs || {})[o.id] = Date.now(); }
-  asst(v, o) { const now = Date.now(); for (const id of Object.keys(v.dbs || {})) { const q = this.players.get(+id); if (q && q.id !== o.id && q.team === o.team && now - v.dbs[id] < 10000) q.as = (q.as | 0) + 1; } v.dbs = {}; }
+  asst(v, o) { const now = Date.now(); for (const id of Object.keys(v.dbs || {})) { const q = this.players.get(+id); if (q && q.id !== o.id && q.team === o.team && now - v.dbs[id] < 10000) q.as = (q.as | 0) + 1; if (q.acct) gainXp(q.acct, 4, q); } v.dbs = {}; }
   hlFx(v, d) { this.all({ t: 'fx', id: v.id, k: 'hl', d }); }
   heal(v, n) { if (!v.alive) return; const h = Math.min(100, v.hp + n); if (h === v.hp) return; v.hp = h; this.all({ t: 'hp', v: v.id, hp: Math.round(v.hp * 10) / 10, ar: Math.round(v.ar * 10) / 10 }); }
   bombDmg(o, v, base, now) {
@@ -880,7 +922,7 @@ class Room {
       this.phase = 'over'; { const wt = this.sc[0] >= WINS ? 0 : 1; misAll(this, q => { mis(q, 'mp'); if (q.team === wt) mis(q, 'mw'); }); }
       if (this.ranked && !this.closed) { this.closed = true; applyRanked(this, this.sc[0] >= WINS ? 0 : 1); }
       const wt = this.sc[0] >= WINS ? 0 : 1;
-      this.all({ t: 'mend', w: wt, sc: this.sc, ranked: !!this.ranked, players: this.list().filter(p => p.in || p.k || p.d).map(p => ({ id: p.id, name: p.name, team: p.team, k: p.k | 0, d: p.d | 0, a: p.as | 0, dm: Math.round(p.dm || 0), rk: p.acct ? tierOf(p.acct.pr) : -1, pr: p.acct ? p.acct.pr : 0, prd: this.ranked ? (p.prd | 0) : 0, h: p.h | 0, av: p.acct ? (p.acct.av || '') : '', bn: p.acct ? (p.acct.bn || '') : '', vf: p.acct && (p.acct.inv || []).includes('a_verificado') ? 1 : 0, bp: p.acct && (p.acct.inv || []).includes('bp1') ? 1 : 0 })) });
+      this.all({ t: 'mend', w: wt, sc: this.sc, ranked: !!this.ranked, players: this.list().filter(p => p.in || p.k || p.d).map(p => ({ id: p.id, name: p.name, team: p.team, k: p.k | 0, d: p.d | 0, a: p.as | 0, dm: Math.round(p.dm || 0), rk: p.acct ? tierOf(p.acct.pr) : -1, pr: p.acct ? p.acct.pr : 0, prd: this.ranked ? (p.prd | 0) : 0, h: p.h | 0, xg: (() => { const g = p.xpg | 0; p.xpg = 0; return g; })(), av: p.acct ? (p.acct.av || '') : '', bn: p.acct ? (p.acct.bn || '') : '', vf: p.acct && (p.acct.inv || []).includes('a_verificado') ? 1 : 0, bp: p.acct && (p.acct.inv || []).includes('bp1') ? 1 : 0 })) });
       this.timer = setTimeout(() => { if (this.ranked) this.all({ t: 'rkclose' }); else this.resetToLobby(); }, this.ranked ? 16000 : OVER_WAIT);
     } else this.timer = setTimeout(() => this.startRound(), BETWEEN);
   }
@@ -1093,7 +1135,7 @@ class Room {
 /* ===== amigos e grupo (party) ===== */
 /* ===== perfil do jogador (foto, banner, bio) ===== */
 const PF_ID = /^[a-z0-9_]{1,24}$/;
-const PF_EX = { verificado: ['a_pf_av_verificado', 'a_pf_verificado'], bn_verificado: ['a_pf_bn_verificado', 'a_pf_verificado'], soldado: ['a_pf_bn_soldado'], arena: ['a_pf_bn_arena'], alvo: ['a_pf_av_alvo'] };
+const PF_EX = { verificado: ['a_pf_av_verificado', 'a_pf_verificado'], bn_verificado: ['a_pf_bn_verificado', 'a_pf_verificado'], soldado: ['a_pf_bn_soldado'], arena: ['a_pf_bn_arena'], alvo: ['a_pf_av_alvo'], nv100a: ['a_pf_av_nv100'], nv100b: ['a_pf_bn_nv100'] };
 const pfHas = (a, k) => (PF_EX[k] || []).some(i => (a.inv || []).includes(i));
 function ctOf(a) {
   const inv = new Set(a.inv || []), r = { s: [0, 0], w: [0, 0], a: [0, 0] };
@@ -1247,7 +1289,7 @@ wss.on('connection', ws => {
       if (m.t === 'pfget' || m.t === 'pfset') { pfMsg(ws, m); return; }
       if (['cfg', 'lb', 'tok', 'reg', 'login', 'glogin', 'prof'].includes(m.t)) { authMsg(ws, m); return; }
       if (['shop', 'buy', 'claim', 'equip', 'rename'].includes(m.t)) { shopMsg(ws, m); return; }
-      if (['ms', 'msc', 'box', 'bp', 'bpc'].includes(m.t)) { misMsg(ws, m); return; }
+      if (['ms', 'msc', 'box', 'bp', 'bpc', 'lvr', 'lvc'].includes(m.t)) { misMsg(ws, m); return; }
       if (FR_T.includes(m.t)) { socMsg(ws, m); return; }
       if (m.t === 'queue') { qJoin(ws, m); return; }
       if (m.t === 'unq') { qLeave(ws); return; }
