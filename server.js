@@ -1229,7 +1229,7 @@ wss.on('connection', ws => {
       if (m.t === 'unq') { qLeave(ws); return; }
       if (m.t === 'rooms') {
         const list = [...rooms.values()].filter(r => r.players.size && !r.ranked).map(r => ({ code: r.code, n: r.players.size, ph: r.phase === 'lobby' ? 0 : 1, sc: r.sc })).sort((a, b) => b.n - a.n).slice(0, 12);
-        let on = 0; rooms.forEach(r => { on += r.players.size; });
+        const ids = new Set(socks.keys()); let on = 0; rooms.forEach(r => { r.players.forEach(p => { if (p.acct) ids.add(p.acct.id); else on++; }); }); on += ids.size;
         if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'rooms', list, on, qn: queue.length, rn: rooms.size })); return;
       }
       if (m.t !== 'join') return;
