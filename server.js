@@ -51,7 +51,7 @@ const rooms = new Map();
 const crypto = require('crypto'), https = require('https');
 const DATA_DIR = process.env.DATA_DIR || __dirname, DATA_FILE = path.join(DATA_DIR, 'data.json');
 const GOOGLE_ID = process.env.GOOGLE_CLIENT_ID || '';
-const TIERS = [[0, 'BRONZE'], [200, 'PRATA'], [400, 'OURO'], [600, 'PLATINA'], [900, 'DIAMANTE']];
+const TIERS = [[0, 'BRONZE'], [200, 'PRATA'], [400, 'OURO'], [600, 'PLATINA'], [900, 'DIAMANTE'], [1200, 'RUBI'], [1600, 'ESMERALDA'], [2100, 'MAIOR CAMPEÃO 👺']];
 const PR_START = 100, LEAVE_PEN = 25;
 // zona que fecha: começa grande no centro e fecha até um ponto sorteado (simétrico no mapa)
 const ZN_PTS = [[4, -12], [-4, 12], [26, 18], [-26, -18], [16, 4], [-16, -4], [10, 20], [-10, -20], [20, -14], [-20, 14]]; // pontos finais em áreas com muita cobertura (30%+ do círculo final tem obstáculos), em pares opostos
@@ -104,7 +104,7 @@ for (const sg of ['SIGTERM', 'SIGINT']) process.on(sg, () => { if (bye) return; 
 const seasonId = () => { const d = new Date(); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0'); };
 const seasonDays = () => { const d = new Date(); return Math.ceil((Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - d.getTime()) / 864e5); };
 const tierOf = pr => { let t = 0; TIERS.forEach((x, i) => { if (pr >= x[0]) t = i; }); return t; };
-function roll(a) { const s = seasonId(); if (a.season !== s) { if (a.season) { (a.hist = a.hist || []).push({ s: a.season, pr: a.pr, t: tierOf(a.pr) }); a.hist = a.hist.slice(-12); a.pr = Math.floor(a.pr / 2); } a.season = s; a.sw = 0; a.sl = 0; save(); } return a; }
+function roll(a) { const s = seasonId(); if (a.season !== s) { if (a.season) { (a.hist = a.hist || []).push({ s: a.season, pr: a.pr, t: tierOf(a.pr) }); a.hist = a.hist.slice(-12); { const h = a.hist.slice(-3), av = h.reduce((x, y) => x + y.pr, 0) / h.length; a.pr = Math.max(PR_START, Math.round(PR_START + (av - PR_START) * 0.5)); } } a.season = s; a.sw = 0; a.sl = 0; save(); } return a; }
 function newAcc(name, extra) {
   const a = Object.assign({ id: DB.nextAcc++, name, pr: PR_START, w: 0, l: 0, k: 0, d: 0, sw: 0, sl: 0, season: seasonId(), tks: [], hist: [], created: Date.now() }, extra);
   DB.acc[a.id] = a; byName.set(name.toLowerCase(), a); if (a.gid) byGid.set(a.gid, a); save(); return a;
@@ -185,14 +185,21 @@ function applyRanked(r, winTeam) {
   const ps = r.list().filter(p => p.acct && p.in);
   const avg = t => { const x = ps.filter(p => p.team === t); return x.length ? x.reduce((s, p) => s + p.acct.pr, 0) / x.length : PR_START; };
   const av = [avg(0), avg(1)];
+  // desempenho individual na partida: dano causado, abates e mortes, comparado com a média dos jogadores da partida
+  const rating = p => (p.dm || 0) / 100 + 0.5 * p.k - 0.35 * p.d;
+  const totK = ps.reduce((x, p) => x + p.k, 0), mean = ps.length ? ps.reduce((x, p) => x + rating(p), 0) / ps.length : 0;
   for (const p of ps) {
     const a = p.acct, own = av[p.team], opp = av[1 - p.team], E = 1 / (1 + Math.pow(10, (opp - own) / 400)), won = p.team === winTeam;
     let d = won ? Math.max(12, Math.min(38, Math.round(40 * (1 - E)))) : -Math.max(8, Math.min(30, Math.round(32 * E)));
+    // desempenho: quem joga melhor que a média da partida ganha mais (ou perde menos); quem joga pior ganha menos (ou perde mais)
+    let pf = 0;
+    if (totK >= 3 && ps.length >= 4) pf = Math.max(-8, Math.min(10, Math.round((rating(p) - mean) * 2)));
+    if (won) d = Math.max(6, Math.min(50, d + pf)); else d = -Math.max(2, Math.min(40, Math.abs(d) - pf));
     // desconto na derrota: 25% a cada companheiro de equipe que saiu da partida
     if (!won && r.left && r.left[p.team]) d = -Math.round(Math.abs(d) * Math.max(0, 1 - 0.25 * r.left[p.team])) || 0;
     if (a.pr + d < 0) d = -a.pr;
     roll(a); a.pr += d; if (won) { a.w++; a.sw++; } else { a.l++; a.sl++; } a.k += p.k; a.d += p.d;
-    r.send(p, { t: 'rank', won, d, prof: profOf(a) });
+    r.send(p, { t: 'rank', won, d, pf, st: { k: p.k, d: p.d, dm: Math.round(p.dm || 0) }, prof: profOf(a) });
   }
   save();
 }
@@ -422,7 +429,7 @@ class Room {
     const rd = this.list().filter(p => p.ready), c = [0, 0]; rd.forEach(p => c[p.team]++);
     if (!c[0] || !c[1]) { this.resetToLobby('Aguardando adversários'); return; }
     this.sc = [0, 0]; this.rn = 0;
-    this.list().forEach(p => { p.k = 0; p.d = 0; });
+    this.list().forEach(p => { p.k = 0; p.d = 0; p.dm = 0; });
     this.all({ t: 'start', players: this.roster() });
     this.startRound();
   }
@@ -512,6 +519,7 @@ class Room {
         if (Math.hypot(v.x - z.x, v.z - z.z) > FIRE_R) continue;
         let amt = FIRE_DMG; const raw = amt;
         if (v.ar > 0) { const a = Math.min(v.ar, amt * .5); v.ar -= a; amt -= a; }
+        if (o) o.dm = (o.dm || 0) + Math.max(0, Math.min(raw, v.hp));
         v.hp -= amt;
         const out = { t: 'dmg', v: v.id, k: o ? o.id : 0, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: 0, fr: 1 };
         if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; } }
@@ -613,6 +621,7 @@ class Room {
         if (now < v.rollUntil) amt *= .3;
         const raw = amt;
         if (v.ar > 0) { const a = Math.min(v.ar, amt * .5); v.ar -= a; amt -= a; }
+        p.dm = (p.dm || 0) + Math.max(0, Math.min(raw, v.hp));
         v.hp -= amt;
         const out = { t: 'dmg', v: v.id, k: p.id, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: knife ? 1 : 0 };
         if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; p.k++; p.ar = Math.min(100, p.ar + 12); out.hp = 0; out.kar = p.ar; }
