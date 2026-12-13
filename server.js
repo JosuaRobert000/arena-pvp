@@ -762,7 +762,7 @@ class Room {
     if (c[team] >= MAX_PER_TEAM) return null;
     const used = new Set(pl.filter(p => p.team === team).map(p => p.slot));
     let slot = 0; while (used.has(slot)) slot++;
-    const p = { id: nextId++, ws, name, team, slot, w: 'm4', ready: false, in: false, alive: false, hp: 100, ar: 80, as: 0, k: 0, d: 0, rollUntil: 0, rollCd: 0, x: 0, y: 0, z: 0, yw: 0, pt: 0, kn: 0, lastT: Date.now(), lastHit: 0, lastFire: 0, bucket: 60, bt: Date.now(), room: this };
+    const p = { id: nextId++, ws, name, team, slot, w: 'm4', ready: false, in: false, alive: false, hp: 160, ar: 80, as: 0, k: 0, d: 0, rollUntil: 0, rollCd: 0, x: 0, y: 0, z: 0, yw: 0, pt: 0, kn: 0, lastT: Date.now(), lastHit: 0, lastFire: 0, bucket: 60, bt: Date.now(), room: this };
     p.acct = acct || null;
     this.players.set(p.id, p);
     if (this.ranked && acct) { this.arrived.add(acct.id); if (this.arrived.size >= this.exp.size) setTimeout(() => this.begin(), 1500); }
@@ -819,7 +819,7 @@ class Room {
     for (const p of this.players.values()) {
       p.in = p.ready;
       if (!p.in) continue;
-      p.alive = true; p.hp = 100; p.ar = (p.h | 0) === 1 ? 100 : 80; p.kn = 0; p.lastT = Date.now();
+      p.alive = true; p.hp = 160; p.ar = (p.h | 0) === 1 ? 100 : 80; p.kn = 0; p.lastT = Date.now();
       if (p.rbM) { p.rbM = 0; p.w = p.w0 || 'm4'; } p.sh = 0; p.shU = 0; p.fort = 0; p.inv = 0; p.cdS = 0; p.uc = (p.h | 0) === 4 ? 0 : 30; p.dashU = 0; p.regT = 0;
       p.x = p.team ? 51 : -51; p.z = -16 + p.slot * 8; p.y = 0; p.yw = p.team ? -Math.PI / 2 : Math.PI / 2; p.pt = .1;
       sp[p.id] = { x: p.x, z: p.z, yw: p.yw };
@@ -846,7 +846,7 @@ class Room {
   rec(v, o) { if (!o || o.id === v.id) return; (v.dbs = v.dbs || {})[o.id] = Date.now(); }
   asst(v, o) { const now = Date.now(); for (const id of Object.keys(v.dbs || {})) { const q = this.players.get(+id); if (q && q.id !== o.id && q.team === o.team && now - v.dbs[id] < 10000) q.as = (q.as | 0) + 1; if (q.acct) gainXp(q.acct, 4, q); } v.dbs = {}; }
   hlFx(v, d) { this.all({ t: 'fx', id: v.id, k: 'hl', d }); }
-  heal(v, n) { if (!v.alive) return; const h = Math.min(100, v.hp + n); if (h === v.hp) return; v.hp = h; this.all({ t: 'hp', v: v.id, hp: Math.round(v.hp * 10) / 10, ar: Math.round(v.ar * 10) / 10 }); }
+  heal(v, n) { if (!v.alive) return; const h = Math.min(160, v.hp + n); if (h === v.hp) return; v.hp = h; this.all({ t: 'hp', v: v.id, hp: Math.round(v.hp * 10) / 10, ar: Math.round(v.ar * 10) / 10 }); }
   bombDmg(o, v, base, now) {
     let amt = this.mod(v, base, now); const raw = amt;
     if (v.ar > 0) { const a = Math.min(v.ar, amt * .5); v.ar -= a; amt -= a; }
