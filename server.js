@@ -69,7 +69,16 @@ const PR_START = 100, LEAVE_PEN = 25;
 // zona que fecha: começa grande no centro e fecha até um ponto sorteado (simétrico no mapa)
 const ZN_PTS = [[4, -12], [-4, 12], [26, 18], [-26, -18], [16, 4], [-16, -4], [10, 20], [-10, -20], [20, -14], [-20, 14]]; // pontos finais em áreas com muita cobertura (30%+ do círculo final tem obstáculos), em pares opostos
 const ZN_R0 = 72, ZN_R1 = 9, ZN_STEP = 30, ZN_DUR = 5, ZN_N = 7, ZN_DPS = 40; // raio inicial/final (m); a cada 30 s a zona fecha aos poucos por 5 s (7 vezes); dano por segundo fora dela
-const zoneK = el => { const j = Math.min(ZN_N, Math.floor(el / ZN_STEP)); if (j < 1) return 0; const w = Math.max(0, Math.min(1, (el - j * ZN_STEP) / ZN_DUR)); return (j - 1 + w) / ZN_N; };
+function genZones() { // cada fechamento é sorteado na hora da rodada, mas só é revelado aos jogadores quando começa a fechar
+  const out = []; let cur = { x: 0, z: 0, r: ZN_R0 };
+  for (let j = 1; j <= ZN_N; j++) {
+    const r = ZN_R0 + (ZN_R1 - ZN_R0) * j / ZN_N, allowed = Math.max(0, cur.r - r), ang = Math.random() * Math.PI * 2, d = allowed * (.55 + .45 * Math.random());
+    let x = Math.max(-26, Math.min(26, cur.x + Math.cos(ang) * d)), z = Math.max(-20, Math.min(20, cur.z + Math.sin(ang) * d));
+    const dd = Math.hypot(x - cur.x, z - cur.z); if (dd > allowed) { x = cur.x + (x - cur.x) * allowed / dd; z = cur.z + (z - cur.z) * allowed / dd; }
+    cur = { x: +x.toFixed(2), z: +z.toFixed(2), r: +r.toFixed(2) }; out.push(cur);
+  }
+  return out;
+}
 const HERO_CD = [7, 20, 15, 18]; // recarga da habilidade (s) por personagem: 0 Vulto, 1 Muralha, 2 Curandeiro, 3 Caçador
 const FIRE_R = 3.2, FIRE_DMG = 8, FIRE_T = 7; // molotov: raio (m), dano por tick de 0,5 s, duração (s)
 let DB = { acc: {}, nextAcc: 1 };
@@ -176,23 +185,52 @@ async function authMsg(ws, m) {
 // ---- fila ranqueada
 const queue = [];
 function qOut(ws, o) { if (ws.readyState === 1) ws.send(JSON.stringify(o)); }
+const proxyWs = id => ({ inQ: true, proxy: id, get readyState() { return isOn(id) ? 1 : 3; }, send(x) { const st = socks.get(id); if (st) st.forEach(w => { if (w.readyState === 1) w.send(x); }); }, close() { } });
+function qRemoveAcc(id) { for (let k = queue.length - 1; k >= 0; k--) if (queue[k].acct.id === id) { const q = queue[k]; queue.splice(k, 1); if (!q.ws.proxy) { try { q.ws.close(); } catch (_) { } } } }
+function qDropGrp(grp, note) { for (let k = queue.length - 1; k >= 0; k--) if (queue[k].grp === grp) { const q = queue[k]; queue.splice(k, 1); if (note) qOut(q.ws, note); } }
 function qJoin(ws, m) {
   const a = byTok.get(String(m.tok || '')); if (!a) return qOut(ws, { t: 'autherr', m: 'Entre na sua conta' });
-  if (queue.some(q => q.acct.id === a.id)) { const i = queue.findIndex(q => q.acct.id === a.id); try { queue[i].ws.close(); } catch (_) { } queue.splice(i, 1); }
-  roll(a); queue.push({ ws, acct: a, t0: Date.now() }); ws.inQ = true; qBroadcast();
+  const P = parties.get(partyOf.get(a.id));
+  if (P && P.mem.length > 1) {
+    if (P.lead !== a.id) return qOut(ws, { t: 'autherr', m: 'Só o líder do grupo pode iniciar a fila ranqueada' });
+    const ms = P.mem.map(x => DB.acc[x]).filter(Boolean), busy = ms.find(x => inMatch(x.id) || !isOn(x.id));
+    if (busy) return qOut(ws, { t: 'autherr', m: busy.name + ' não está disponível (em partida ou offline)' });
+    ms.forEach(x => qRemoveAcc(x.id)); qDropGrp(P.id);
+    const t0 = Date.now();
+    ms.forEach(x => { roll(x); const w = x.id === a.id ? ws : proxyWs(x.id); queue.push({ ws: w, acct: x, t0, grp: P.id }); });
+    ws.inQ = true; qBroadcast(); P.mem.forEach(x => { if (x !== a.id) sockSend(x, { t: 'pq', by: a.name }); }); return;
+  }
+  qRemoveAcc(a.id);
+  roll(a); queue.push({ ws, acct: a, t0: Date.now(), grp: 0 }); ws.inQ = true; qBroadcast();
 }
-function qLeave(ws) { const i = queue.findIndex(q => q.ws === ws); if (i >= 0) { queue.splice(i, 1); qBroadcast(); } }
+function qLeave(ws) {
+  const i = queue.findIndex(q => q.ws === ws); if (i < 0) return;
+  const g = queue[i].grp;
+  if (g) qDropGrp(g, { t: 'qcancel' }); else queue.splice(i, 1);
+  qBroadcast();
+}
 function qBroadcast() { queue.forEach(q => qOut(q.ws, { t: 'q', n: queue.length })); }
 setInterval(() => {
-  queue.forEach((q, i) => { if (q.ws.readyState !== 1) queue.splice(i, 1); });
+  const dead = queue.filter(q => q.ws.readyState !== 1); dead.forEach(q => { if (queue.includes(q)) { if (q.grp) qDropGrp(q.grp, { t: 'qcancel' }); else queue.splice(queue.indexOf(q), 1); } });
   if (queue.length < 2) return;
   const o = queue.reduce((x, y) => x.t0 < y.t0 ? x : y), wait = (Date.now() - o.t0) / 1000, rng = 200 + wait * 15;
-  const cand = queue.filter(q => Math.abs(q.acct.pr - o.acct.pr) <= rng).sort((a, b) => Math.abs(a.acct.pr - o.acct.pr) - Math.abs(b.acct.pr - o.acct.pr)).slice(0, MAX_PER_TEAM * 2);
-  if (cand.length < MAX_PER_TEAM * 2 && !(wait >= 60 && cand.length >= 2)) return;
+  const seen = new Set(), units = [];
+  queue.forEach(q => { if (q.grp) { if (seen.has(q.grp)) return; seen.add(q.grp); units.push(queue.filter(x => x.grp === q.grp)); } else units.push([q]); });
+  const avgp = u => u.reduce((s, q) => s + q.acct.pr, 0) / u.length, ou = units.find(u => u.includes(o)), op = avgp(ou);
+  const cu = units.filter(u => u === ou || Math.abs(avgp(u) - op) <= rng).sort((x, y) => (y === ou) - (x === ou) || Math.abs(avgp(x) - op) - Math.abs(avgp(y) - op));
+  const pick = []; let tot = 0; for (const u of cu) if (tot + u.length <= MAX_PER_TEAM * 2) { pick.push(u); tot += u.length; }
+  if (tot < MAX_PER_TEAM * 2 && !(wait >= 60 && tot >= 2)) return;
+  const tm = [[], []]; const tsum = t => tm[t].reduce((s, q) => s + q.acct.pr, 0);
+  for (const u of pick.slice().sort((x, y) => y.length - x.length)) {
+    const ok = [0, 1].filter(t => tm[t].length + u.length <= MAX_PER_TEAM); if (!ok.length) continue;
+    const t = ok.sort((x, y) => tm[x].length - tm[y].length || tsum(x) - tsum(y))[0]; tm[t].push(...u);
+  }
+  if (!tm[0].length || !tm[1].length) { if (wait < 60) return; }
+  const cand = tm[0].concat(tm[1]); if (cand.length < 2 || !tm[0].length || !tm[1].length) return;
   let code; do { code = 'R' + String(1000 + Math.floor(Math.random() * 9000)); } while (rooms.has(code));
-  const r = new Room(code); r.ranked = true; r.exp = new Set(cand.map(c => c.acct.id)); r.arrived = new Set(); rooms.set(code, r);
+  const r = new Room(code); r.ranked = true; r.exp = new Set(cand.map(c => c.acct.id)); r.arrived = new Set(); r.pt = new Map(); tm.forEach((l, t) => l.forEach(q => r.pt.set(q.acct.id, t))); rooms.set(code, r);
   r.expT = setTimeout(() => { r.expT = null; if (r.phase === 'lobby') r.begin(); if (!r.players.size) { rooms.delete(code); } }, 25000);
-  for (const c of cand) { const i = queue.indexOf(c); if (i >= 0) queue.splice(i, 1); qOut(c.ws, { t: 'match', room: code }); }
+  for (const c of cand) { const k = queue.indexOf(c); if (k >= 0) queue.splice(k, 1); qOut(c.ws, { t: 'match', room: code }); }
   qBroadcast();
 }, 1000);
 function applyRanked(r, winTeam) {
@@ -242,7 +280,14 @@ const CAT = [
   ['w_dragao_fal', 'w', 'Parafal Dragão Azul', 200, 'Skin exclusiva da Parafal: dragão de chamas azuis', 'LENDÁRIO', 'fal'],
   ['w_dragao_awp', 'w', 'AWP Dragão Azul', 200, 'Skin exclusiva da AWP: dragão de chamas azuis', 'LENDÁRIO', 'awp'],
   ['s_chefe', 's', 'Terno Chefe', 500, 'Terno preto, máscara preta, óculos de chefe e boina', 'ÉPICO'],
-  ['a_bolsa_brasil', 'a', 'Bolsa do Brasil', 250, 'Mochila verde e amarela com a bandeira do Brasil', 'RARO'],
+  ['a_bolsa_brasil', 'a', 'Bolsa do Brasil', 250, 'Mochila verde e amarela com a bandeira do Brasil', 'RARO', 'bolsa'],
+  ['a_bolsa_fra', 'a', 'Bolsa da França', 250, 'Mochila azul, branca e vermelha com a bandeira da França', 'RARO', 'bolsa'],
+  ['a_bolsa_ing', 'a', 'Bolsa da Inglaterra', 250, 'Mochila branca com cruz vermelha com a bandeira da Inglaterra', 'RARO', 'bolsa'],
+  ['a_bolsa_esp', 'a', 'Bolsa da Espanha', 250, 'Mochila vermelha e amarela com a bandeira da Espanha', 'RARO', 'bolsa'],
+  ['a_bolsa_arg', 'a', 'Bolsa da Argentina', 250, 'Mochila celeste e branca com a bandeira da Argentina', 'RARO', 'bolsa'],
+  ['a_bolsa_tur', 'a', 'Bolsa da Turquia', 250, 'Mochila vermelha com lua e estrela com a bandeira da Turquia', 'RARO', 'bolsa'],
+  ['a_bolsa_rus', 'a', 'Bolsa da Rússia', 250, 'Mochila branca, azul e vermelha com a bandeira da Rússia', 'RARO', 'bolsa'],
+  ['a_bolsa_jap', 'a', 'Bolsa do Japão', 250, 'Mochila branca com sol vermelho com a bandeira do Japão', 'RARO', 'bolsa'],
   ['a_coroa_gira', 'a', 'Coroa Giratória', 250, 'Coroa dourada com joias que gira sobre a cabeça', 'RARO'],
   ['a_verificado', 'a', 'Selo de Verificado', 1000, 'Selo azul de verificado ao lado do seu nome no perfil e nas partidas', 'LENDÁRIO'],
 ].map(x => ({ id: x[0], k: x[1], n: x[2], p: x[3], d: x[4], r: x[5], g: x[6] || '' }));
@@ -289,8 +334,8 @@ const MIS = [
 ];
 const MIS_BONUS = 60;
 const BOXES = [
-  { id: 'c', n: 'CAIXA COMUM', p: 100, a: .55, b: .10, pm: .03 },
-  { id: 'e', n: 'CAIXA ÉPICA', p: 300, a: .30, b: .30, pm: .10 },
+  { id: 'c', n: 'CAIXA COMUM', p: 100, a: .027, b: .003, pm: .03 },
+  { id: 'e', n: 'CAIXA ÉPICA', p: 300, a: .015, b: .015, pm: .10 },
 ];
 // itens exclusivos das caixas: [id, tipo, nome, raridade, cor]
 const BX = [
@@ -335,7 +380,8 @@ function misAll(r, fn) { for (const p of r.list()) if (p.acct && p.in) fn(p); }
 function msView(a) {
   purge(a); const m = msOf(a);
   const list = MIS.map(x => ({ id: x[0], n: x[1], g: x[2], c: x[3], p: m.p[x[0]] || 0, d: m.c[x[0]] ? 1 : 0 }));
-  const inv = (a.inv || []).map(i => BXBY.get(i)).filter(Boolean).map(c => ({ id: c.id, k: c.k, n: c.n, r: c.r, col: c.col, exp: c.tmp ? ((a.tmp || {})[c.id] || 0) : 0, perm: c.tmp && !(a.tmp || {})[c.id] ? 1 : 0 }));
+  const RCOL = { 'RARO': '#3b9cff', 'ÉPICO': '#b66bff', 'LENDÁRIO': '#ffb020', 'COMUM': '#9aa6b8' };
+  const inv = (a.inv || []).map(i => CATBY.get(i)).filter(c => c && ['s', 'w', 'a'].includes(c.k)).map(c => ({ id: c.id, k: c.k, n: c.n, r: c.r, col: c.col || RCOL[c.r] || '#9aa6b8', shop: BXBY.has(c.id) ? 0 : 1, g: c.g || '', exp: c.tmp ? ((a.tmp || {})[c.id] || 0) : 0, perm: c.tmp && !(a.tmp || {})[c.id] ? 1 : 0 }));
   return { t: 'ms', coins: a.coins | 0, day: m.d, list, bonus: { c: MIS_BONUS, d: m.b ? 1 : 0, ok: MIS.every(x => (m.p[x[0]] || 0) >= x[2]) ? 1 : 0 }, boxes: BOXES.map(b => ({ id: b.id, n: b.n, p: b.p, pm: b.pm, a: b.a, b: b.b })), items: inv, eq: eqView(a), next: Date.parse(m.d + 'T03:00:00Z') + 86400e3 };
 }
 function openBox(a, bid) {
@@ -641,7 +687,7 @@ class Room {
     const pl = this.list();
     if (pl.length >= MAX_PER_TEAM * 2) return null;
     const c = [0, 0]; pl.forEach(p => c[p.team]++);
-    const team = c[0] <= c[1] ? 0 : 1;
+    const team = (this.pt && acct && this.pt.has(acct.id)) ? this.pt.get(acct.id) : (c[0] <= c[1] ? 0 : 1);
     if (c[team] >= MAX_PER_TEAM) return null;
     const used = new Set(pl.filter(p => p.team === team).map(p => p.slot));
     let slot = 0; while (used.has(slot)) slot++;
@@ -652,6 +698,7 @@ class Room {
     if (!this.host) this.host = p.id;
     this.send(p, { t: 'welcome', sv: 174, id: p.id, team, code: this.code, phase: this.phase, host: this.host, ranked: !!this.ranked, players: this.roster() });
     this.sendRoster();
+    if (this.zst && this.zrev) this.send(p, { t: 'zn', zs: this.zst.slice(0, this.zrev).map(q => [q.x, q.z, q.r]) });
     if (this.dr.some((d, i) => d[0] !== DRUMS[i][0] || d[1] !== DRUMS[i][1])) this.send(p, { t: 'drums', d: this.dr });
     return p;
   }
@@ -706,14 +753,14 @@ class Room {
       sp[p.id] = { x: p.x, z: p.z, yw: p.yw };
     }
     // molotov: 1 por equipe, sorteada entre os jogadores da rodada
-    { const z = ZN_PTS[Math.floor(Math.random() * ZN_PTS.length)]; this.zn = { cx: z[0], cz: z[1] }; for (const p of this.players.values()) p.znNext = 0; }
+    { const z = ZN_PTS[Math.floor(Math.random() * ZN_PTS.length)]; this.zn = { cx: z[0], cz: z[1] }; this.zst = genZones(); this.zrev = 0; for (const p of this.players.values()) p.znNext = 0; }
     this.fz = []; this.hz = []; this.bm = []; this.pz = []; const mo = [];
     for (const p of this.players.values()) { p.mol = 0; p.molT = 0; }
     for (const t of [0, 1]) {
       const c = [...this.players.values()].filter(q => q.in && q.team === t);
       if (c.length) { const w = c[Math.floor(Math.random() * c.length)]; w.mol = 1; mo.push(w.id); }
     }
-    this.all({ t: 'round', n: this.rn, sc: this.sc, tm: this.tm, sp, mo, zn: { cx: this.zn.cx, cz: this.zn.cz, r0: ZN_R0, r1: ZN_R1, st: ZN_STEP, du: ZN_DUR, n: ZN_N, dps: ZN_DPS, rt: ROUND_TIME } });
+    this.all({ t: 'round', n: this.rn, sc: this.sc, tm: this.tm, sp, mo, zn: { zs: [], r0: ZN_R0, r1: ZN_R1, st: ZN_STEP, du: ZN_DUR, n: ZN_N, dps: ZN_DPS, rt: ROUND_TIME } });
     this.sendRoster();
     for (const p of this.players.values()) if (p.in) this.sendAb(p);
   }
@@ -828,7 +875,12 @@ class Room {
   }
   zoneTick() {
     if (!this.zn) return;
-    const el = ROUND_TIME - this.tm, k = zoneK(el), r = ZN_R0 + (ZN_R1 - ZN_R0) * k, cx = this.zn.cx * k, cz = this.zn.cz * k, now = Date.now();
+    const el = ROUND_TIME - this.tm, j = Math.min(ZN_N, Math.floor(el / ZN_STEP)), now = Date.now(); let cx = 0, cz = 0, r = ZN_R0;
+    if (j >= 1 && this.zst) {
+      if (j > this.zrev) { this.zrev = j; this.all({ t: 'zn', zs: this.zst.slice(0, j).map(q => [q.x, q.z, q.r]) }); }
+      const w = Math.max(0, Math.min(1, (el - j * ZN_STEP) / ZN_DUR)), pv = j > 1 ? this.zst[j - 2] : { x: 0, z: 0, r: ZN_R0 }, cu = this.zst[j - 1];
+      cx = pv.x + (cu.x - pv.x) * w; cz = pv.z + (cu.z - pv.z) * w; r = pv.r + (cu.r - pv.r) * w;
+    }
     for (const v of this.players.values()) {
       if (!v.in || !v.alive || now < (v.znNext || 0)) continue;
       if (Math.hypot(v.x - cx, v.z - cz) <= r) continue;
@@ -1002,6 +1054,109 @@ class Room {
   }
 }
 
+
+/* ===== amigos e grupo (party) ===== */
+const socks = new Map(), parties = new Map(), partyOf = new Map(); let nextParty = 1;
+const FR_T = ['soc', 'fradd', 'frok', 'frno', 'frdel', 'pinv', 'pacc', 'pno', 'pleave', 'pkick', 'pgo'];
+const sockSend = (id, o) => { const s = socks.get(id); if (s && s.size) { const j = JSON.stringify(o); s.forEach(w => { if (w.readyState === 1) w.send(j); }); } };
+const isOn = id => { const s = socks.get(id); return !!(s && s.size); };
+const inMatch = id => { for (const r of rooms.values()) for (const p of r.players.values()) if (p.acct && p.acct.id === id) return r; return null; };
+const itMeta = id => { const c = CATBY.get(id); return c ? { id, k: c.k, n: c.n, r: c.r, col: c.col || '', shop: BXBY.has(id) ? 0 : 1 } : null; };
+const cvOf = a => { const c = cosOf(a); return [].concat(c.s ? [c.s] : [], c.w ? c.w.split(',') : [], c.a ? c.a.split(',') : []).map(itMeta).filter(Boolean); };
+const stOf = id => isOn(id) ? (inMatch(id) ? 2 : 1) : 0;
+const mview = (f, withCv) => { roll(f); const t = tierOf(f.pr); const o = { id: f.id, name: f.name, st: stOf(f.id), tier: t, tn: TIERS[t][1], pr: f.pr }; if (withCv) o.cv = cvOf(f); return o; };
+function partyView(a) {
+  const pid = partyOf.get(a.id), P = pid && parties.get(pid); if (!P) return null;
+  return { id: P.id, lead: P.lead, room: P.room || '', mem: P.mem.map(i => DB.acc[i]).filter(Boolean).map(f => { const o = mview(f, true); o.isf = (f.id === a.id || (a.fr || []).includes(f.id)) ? 1 : 0; o.pend = (f.frq || []).includes(a.id) ? 1 : 0; return o; }) };
+}
+function pushSoc(id) {
+  const a = DB.acc[id]; if (!a || !isOn(id)) return;
+  const fr = (a.fr || []).map(i => DB.acc[i]).filter(Boolean).map(f => mview(f, false)).sort((x, y) => (y.st > 0) - (x.st > 0) || (x.name < y.name ? -1 : 1));
+  const rq = (a.frq || []).map(i => DB.acc[i]).filter(Boolean).map(f => ({ id: f.id, name: f.name }));
+  sockSend(id, { t: 'soc', me: id, fr, rq, party: partyView(a) });
+}
+const pushFriendsOf = a => (a.fr || []).forEach(i => pushSoc(i));
+function pushParty(P) { P.mem.forEach(pushSoc); }
+function partyLeave(id) {
+  const pid = partyOf.get(id), P = pid && parties.get(pid); if (!P) return;
+  qDropGrp(P.id, { t: 'qcancel' });
+  P.mem = P.mem.filter(x => x !== id); partyOf.delete(id);
+  if (P.mem.length <= 1) { P.mem.forEach(x => partyOf.delete(x)); parties.delete(P.id); const rest = P.mem.slice(); rest.forEach(pushSoc); }
+  else { if (P.lead === id) P.lead = P.mem[0]; pushParty(P); }
+  pushSoc(id);
+}
+function socDrop(ws) {
+  const a = ws.socA; if (!a) return; const s = socks.get(a.id);
+  if (s) { s.delete(ws); if (!s.size) { socks.delete(a.id); partyLeave(a.id); pushFriendsOf(a); } }
+}
+function socMsg(ws, m) {
+  const out = o => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
+  const now = Date.now(); ws.socB = Math.min(30, (ws.socB === undefined ? 30 : ws.socB) + (now - (ws.socT || now)) * .004); ws.socT = now;
+  if (ws.socB < 1) return; ws.socB--;
+  if (m.t === 'soc') {
+    const a = byTok.get(String(m.tok || '')); if (!a) return out({ t: 'socerr' });
+    if (ws.socA) socDrop(ws);
+    ws.socA = a; if (!socks.has(a.id)) socks.set(a.id, new Set()); socks.get(a.id).add(ws);
+    ws.on('close', () => socDrop(ws));
+    pushSoc(a.id); pushFriendsOf(a); return;
+  }
+  const a = ws.socA; if (!a) return out({ t: 'socerr' });
+  const say = (txt, bad) => out({ t: 'frmsg', m: txt, bad: bad ? 1 : 0 });
+  a.fr = a.fr || []; a.frq = a.frq || [];
+  const tid = parseInt(m.id, 10), T = DB.acc[tid];
+  if (m.t === 'fradd') {
+    const t = byName.get(String(m.name || '').trim().toLowerCase());
+    if (!t) return say('Jogador não encontrado (digite o nome exato da conta)', 1);
+    if (t.id === a.id) return say('Esse é você mesmo 😅', 1);
+    t.fr = t.fr || []; t.frq = t.frq || [];
+    if (a.fr.includes(t.id)) return say('Vocês já são amigos', 1);
+    if (a.fr.length >= 50) return say('Sua lista de amigos está cheia (50)', 1);
+    if (a.frq.includes(t.id)) { a.frq = a.frq.filter(x => x !== t.id); a.fr.push(t.id); t.fr.push(a.id); save(); pushSoc(a.id); pushSoc(t.id); return say('Agora vocês são amigos! 🎉'); }
+    if (t.frq.includes(a.id)) return say('Pedido já enviado', 1);
+    if (t.frq.length >= 30) return say('Esse jogador tem pedidos demais pendentes', 1);
+    t.frq.push(a.id); save(); pushSoc(t.id); return say('Pedido enviado para ' + t.name);
+  }
+  if (m.t === 'frok') {
+    if (!T || !a.frq.includes(T.id)) return;
+    a.frq = a.frq.filter(x => x !== T.id); T.fr = T.fr || [];
+    if (!a.fr.includes(T.id)) a.fr.push(T.id); if (!T.fr.includes(a.id)) T.fr.push(a.id);
+    save(); pushSoc(a.id); pushSoc(T.id); return;
+  }
+  if (m.t === 'frno') { a.frq = a.frq.filter(x => x !== tid); save(); pushSoc(a.id); return; }
+  if (m.t === 'frdel') {
+    if (!T) return; a.fr = a.fr.filter(x => x !== T.id); T.fr = (T.fr || []).filter(x => x !== a.id); save(); pushSoc(a.id); pushSoc(T.id); return;
+  }
+  if (m.t === 'pinv') {
+    if (!T || !a.fr.includes(T.id)) return say('Só dá para convidar amigos', 1);
+    if (!isOn(T.id)) return say(T.name + ' está offline', 1);
+    if (partyOf.get(T.id) && partyOf.get(T.id) === partyOf.get(a.id)) return say(T.name + ' já está no seu grupo', 1);
+    let P = parties.get(partyOf.get(a.id));
+    if (!P) { P = { id: nextParty++, lead: a.id, mem: [a.id], inv: new Set(), room: '' }; parties.set(P.id, P); partyOf.set(a.id, P.id); }
+    if (P.mem.length >= 5) return say('Grupo cheio (5 jogadores)', 1);
+    P.inv.add(T.id); sockSend(T.id, { t: 'pinv', pid: P.id, from: a.name }); pushSoc(a.id); return say('Convite enviado para ' + T.name);
+  }
+  if (m.t === 'pacc') {
+    const P = parties.get(parseInt(m.pid, 10)); if (!P || !P.inv.has(a.id)) return say('Convite expirou', 1);
+    if (P.mem.length >= 5) return say('Grupo cheio', 1);
+    P.inv.delete(a.id); if (partyOf.get(a.id)) partyLeave(a.id);
+    P.mem.push(a.id); partyOf.set(a.id, P.id); pushParty(P);
+    if (P.room && rooms.get(P.room)) sockSend(a.id, { t: 'pgo', room: P.room, from: (DB.acc[P.lead] || {}).name || '' });
+    return;
+  }
+  if (m.t === 'pno') { const P = parties.get(parseInt(m.pid, 10)); if (P) { P.inv.delete(a.id); pushSoc(P.lead); } return; }
+  if (m.t === 'pleave') { partyLeave(a.id); return; }
+  if (m.t === 'pkick') {
+    const P = parties.get(partyOf.get(a.id)); if (!P || P.lead !== a.id || !T || !P.mem.includes(T.id) || T.id === a.id) return;
+    partyLeave(T.id); return;
+  }
+  if (m.t === 'pgo') {
+    const P = parties.get(partyOf.get(a.id)); if (!P || P.lead !== a.id) return;
+    const code = String(m.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8), r = rooms.get(code);
+    if (!code || (r && r.ranked) || /^R\d{4}$/.test(code)) return;
+    P.room = code; P.mem.forEach(x => { if (x !== a.id) sockSend(x, { t: 'pgo', room: code, from: a.name }); }); pushParty(P);
+  }
+}
+setInterval(() => { for (const id of socks.keys()) pushSoc(id); }, 20000);
 setInterval(() => { for (const r of rooms.values()) r.tick(.05); }, 50);
 
 wss.on('connection', ws => {
@@ -1014,6 +1169,7 @@ wss.on('connection', ws => {
       if (['cfg', 'lb', 'tok', 'reg', 'login', 'glogin', 'prof'].includes(m.t)) { authMsg(ws, m); return; }
       if (['shop', 'buy', 'claim', 'equip'].includes(m.t)) { shopMsg(ws, m); return; }
       if (['ms', 'msc', 'box', 'bp', 'bpc'].includes(m.t)) { misMsg(ws, m); return; }
+      if (FR_T.includes(m.t)) { socMsg(ws, m); return; }
       if (m.t === 'queue') { qJoin(ws, m); return; }
       if (m.t === 'unq') { qLeave(ws); return; }
       if (m.t === 'rooms') {
