@@ -467,7 +467,7 @@ class Room {
     this.players.set(p.id, p);
     if (this.ranked && acct) { this.arrived.add(acct.id); if (this.arrived.size >= this.exp.size) setTimeout(() => this.begin(), 1500); }
     if (!this.host) this.host = p.id;
-    this.send(p, { t: 'welcome', id: p.id, team, code: this.code, phase: this.phase, host: this.host, ranked: !!this.ranked, players: this.roster() });
+    this.send(p, { t: 'welcome', sv: 165, id: p.id, team, code: this.code, phase: this.phase, host: this.host, ranked: !!this.ranked, players: this.roster() });
     this.sendRoster();
     if (this.dr.some((d, i) => d[0] !== DRUMS[i][0] || d[1] !== DRUMS[i][1])) this.send(p, { t: 'drums', d: this.dr });
     return p;
@@ -534,7 +534,7 @@ class Room {
     this.sendRoster();
     for (const p of this.players.values()) if (p.in) this.sendAb(p);
   }
-  sendAb(p) { this.send(p, { t: 'abs', v: 163, h: p.h | 0, s: Math.max(0, Math.ceil(((p.cdS || 0) - Date.now()) / 100) / 10), u: Math.floor(p.uc || 0) }); }
+  sendAb(p) { this.send(p, { t: 'abs', v: 165, h: p.h | 0, s: Math.max(0, Math.ceil(((p.cdS || 0) - Date.now()) / 100) / 10), u: Math.floor(p.uc || 0) }); }
   // escudo / fortaleza reduzem o dano recebido
   mod(v, amt, now) {
     if (now < (v.fort || 0)) amt *= .5;
