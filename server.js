@@ -394,7 +394,7 @@ function msView(a) {
   const list = MIS.map(x => ({ id: x[0], n: x[1], g: x[2], c: x[3], p: m.p[x[0]] || 0, d: m.c[x[0]] ? 1 : 0 }));
   const RCOL = { 'RARO': '#3b9cff', 'ÉPICO': '#b66bff', 'LENDÁRIO': '#ffb020', 'COMUM': '#9aa6b8' };
   const inv = (a.inv || []).map(i => CATBY.get(i)).filter(c => c && ['s', 'w', 'a'].includes(c.k)).map(c => ({ id: c.id, k: c.k, n: c.n, r: c.r, col: c.col || RCOL[c.r] || '#9aa6b8', shop: BXBY.has(c.id) ? 0 : 1, g: c.g || '', exp: c.tmp ? ((a.tmp || {})[c.id] || 0) : 0, perm: c.tmp && !(a.tmp || {})[c.id] ? 1 : 0 }));
-  return { t: 'ms', coins: a.coins | 0, day: m.d, list, bonus: { c: MIS_BONUS, d: m.b ? 1 : 0, ok: MIS.every(x => (m.p[x[0]] || 0) >= x[2]) ? 1 : 0 }, boxes: BOXES.map(b => ({ id: b.id, n: b.n, p: b.p, pm: b.pm, a: b.a, b: b.b, pfl: PFIS.map(q => ({ n: q.n, pc: pcOf(b, q), k: q.pfk })) })), items: inv, eq: eqView(a), next: Date.parse(m.d + 'T03:00:00Z') + 86400e3 };
+  return { t: 'ms', coins: a.coins | 0, day: m.d, list, bonus: { c: MIS_BONUS, d: m.b ? 1 : 0, ok: MIS.every(x => (m.p[x[0]] || 0) >= x[2]) ? 1 : 0 }, boxes: BOXES.map(b => ({ id: b.id, n: b.n, p: b.p, pm: b.pm, a: b.a, b: b.b, pfl: BX.filter(c => c.pf).map(q => ({ n: q.n, pc: pcOf(b, q), k: q.pfk })) })), items: inv, eq: eqView(a), next: Date.parse(m.d + 'T03:00:00Z') + 86400e3 };
 }
 const pcOf = (b, q) => (b.pcx && b.pcx[q.id] !== undefined) ? b.pcx[q.id] : q.pc;
 function openBox(a, bid) {
