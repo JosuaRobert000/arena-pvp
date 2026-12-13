@@ -346,8 +346,9 @@ const MIS = [
 ];
 const MIS_BONUS = 60;
 const BOXES = [
-  { id: 'c', n: 'CAIXA COMUM', p: 100, a: .55, b: .03, pm: .03, pcx: { a_pf_bn_soldado: .01, a_pf_bn_arena: .003, a_pf_av_alvo: .002 } },
-  { id: 'e', n: 'CAIXA ÉPICA', p: 300, a: .35, b: .2, pm: 1, pcx: { a_pf_bn_soldado: .06, a_pf_bn_arena: .04, a_pf_av_alvo: .025 } },
+  { id: 'c', n: 'CAIXA COMUM', p: 100, pm: .03, t: { 'COMUM': .60, 'RARO': .30, 'ÉPICO': .09, 'LENDÁRIO': .01 } },
+  { id: 'e', n: 'CAIXA ÉPICA', p: 300, pm: 1, t: { 'COMUM': .20, 'RARO': .40, 'ÉPICO': .34, 'LENDÁRIO': .06 } },
+  { id: 'l', n: 'CAIXA LENDÁRIA', p: 800, pm: 1, t: { 'COMUM': 0, 'RARO': .08, 'ÉPICO': .62, 'LENDÁRIO': .30 } },
 ];
 // itens exclusivos das caixas: [id, tipo, nome, raridade, cor]
 const BX = [
@@ -397,19 +398,18 @@ function msView(a) {
   const list = MIS.map(x => ({ id: x[0], n: x[1], g: x[2], c: x[3], p: m.p[x[0]] || 0, d: m.c[x[0]] ? 1 : 0 }));
   const RCOL = { 'RARO': '#3b9cff', 'ÉPICO': '#b66bff', 'LENDÁRIO': '#ffb020', 'COMUM': '#9aa6b8' };
   const inv = (a.inv || []).map(i => CATBY.get(i)).filter(c => c && ['s', 'w', 'a'].includes(c.k)).map(c => ({ id: c.id, k: c.k, n: c.n, r: c.r, col: c.col || RCOL[c.r] || '#9aa6b8', shop: BXBY.has(c.id) ? 0 : 1, g: c.g || '', exp: c.tmp ? ((a.tmp || {})[c.id] || 0) : 0, perm: c.tmp && !(a.tmp || {})[c.id] ? 1 : 0 }));
-  return { t: 'ms', coins: a.coins | 0, day: m.d, list, bonus: { c: MIS_BONUS, d: m.b ? 1 : 0, ok: MIS.every(x => (m.p[x[0]] || 0) >= x[2]) ? 1 : 0 }, boxes: BOXES.map(b => ({ id: b.id, n: b.n, p: b.p, pm: b.pm, a: b.a, b: b.b, pfl: BX.filter(c => c.pf).map(q => ({ n: q.n, pc: pcOf(b, q), k: q.pfk })) })), items: inv, eq: eqView(a), next: Date.parse(m.d + 'T03:00:00Z') + 86400e3 };
+  return { t: 'ms', coins: a.coins | 0, day: m.d, list, bonus: { c: MIS_BONUS, d: m.b ? 1 : 0, ok: MIS.every(x => (m.p[x[0]] || 0) >= x[2]) ? 1 : 0 }, boxes: BOXES.map(b => ({ id: b.id, n: b.n, p: b.p, pm: b.pm, t: b.t, np: boxPool() })), bxi: BX.map(c => ({ id: c.id, k: c.k, n: c.n, r: c.r, col: c.col })), items: inv, eq: eqView(a), next: Date.parse(m.d + 'T03:00:00Z') + 86400e3 };
 }
 const pcOf = (b, q) => (b.pcx && b.pcx[q.id] !== undefined) ? b.pcx[q.id] : q.pc;
+function boxPool() { const r = { 'COMUM': 0, 'RARO': 0, 'ÉPICO': 0, 'LENDÁRIO': 0 }; for (const c of BX) if (r[c.r] !== undefined) r[c.r]++; return r; }
 function openBox(a, bid) {
   const b = BOXES.find(x => x.id === bid); if (!b) return null;
   if ((a.coins | 0) < b.p) return null;
   a.coins -= b.p;
-  const R = Math.random(), A = BX.filter(c => c.k === 'w' && c.r !== 'ÉPICO'), B = BX.filter(c => c.k === 'w' && c.r === 'ÉPICO'), C = BX.filter(c => c.k === 'a' && !c.pf), PFIS = BX.filter(c => c.pf);
-  let it;
-  if (R < b.b) it = B[Math.floor(Math.random() * B.length)];
-  else if (R < b.b + b.a) it = A[Math.floor(Math.random() * A.length)];
-  else { let x = R - b.b - b.a; for (const q of PFIS) { const pc = pcOf(b, q); if (x < pc) { it = q; break; } x -= pc; } if (!it) it = C[Math.floor(Math.random() * C.length)]; }
-  if (it === undefined) it = A[0];
+  let it, R = Math.random();
+  const PL = {}; for (const c of BX) (PL[c.r] = PL[c.r] || []).push(c);
+  for (const tier of ['COMUM', 'RARO', 'ÉPICO', 'LENDÁRIO']) { const pr = b.t[tier] || 0; if (R < pr && PL[tier]) { it = PL[tier][Math.floor(Math.random() * PL[tier].length)]; break; } R -= pr; }
+  if (!it) it = (PL['COMUM'] || BX)[0];
   a.inv = a.inv || []; a.eq = a.eq || {};
   const res = { id: it.id, k: it.k, n: it.n, r: it.r, col: it.col, dup: 0, coins: 0, days: 0 };
   if (it.tmp) {
