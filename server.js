@@ -135,6 +135,7 @@ function newAcc(name, extra) {
 function newTok(a) { const t = crypto.randomBytes(24).toString('hex'); a.tks.push(t); if (a.tks.length > 5) byTok.delete(a.tks.shift()); byTok.set(t, a); save(); return t; }
 const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('hex');
 const cleanName = n => String(n || '').replace(/[^\p{L}\p{N} _\-.]/gu, '').trim().slice(0, 14);
+const lvOf = a => { const xp = Math.max(0, (a.k | 0) * 10 + (a.w | 0) * 60 + (a.l | 0) * 25), lv = Math.min(100, Math.floor(Math.sqrt(xp / 50)) + 1); return { lv, xp, lo: 50 * (lv - 1) * (lv - 1), hi: lv >= 100 ? 0 : 50 * lv * lv }; };
 const profOf = a => { roll(a); const t = tierOf(a.pr), nx = TIERS[t + 1]; return { name: a.name, pr: a.pr, tier: t, tn: TIERS[t][1], lo: TIERS[t][0], nx: nx ? nx[0] : null, w: a.w, l: a.l, k: a.k, d: a.d, sw: a.sw, sl: a.sl, season: a.season, days: seasonDays(), hist: a.hist || [], google: !!a.gid, inv: a.inv || [], eq: eqView(a) }; };
 function leaderboard() {
   const s = seasonId();
@@ -1091,7 +1092,7 @@ function pfMsg(ws, m) {
     const okId = v => PF_ID.test(v) && (!PF_EX[v] || pfHas(me, v));
     if (typeof m.av === 'string') me.av = okId(m.av) ? m.av : (m.av ? me.av || '' : '');
     if (typeof m.bn === 'string') me.bn = okId(m.bn) ? m.bn : (m.bn ? me.bn || '' : '');
-    if (typeof m.bio === 'string') me.bio = m.bio.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 80);
+    if (typeof m.bio === 'string') me.bio = m.bio.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 25);
     save(); return out({ t: 'pfok', ok: 1 });
   }
   const nm = String(m.name || '').trim().toLowerCase();
@@ -1101,7 +1102,7 @@ function pfMsg(ws, m) {
   const t = tierOf(a.pr), inv = a.inv || [];
   out({ t: 'pf', ok: 1, self: me && me.id === a.id ? 1 : 0, isf: !!(me && (me.fr || []).includes(a.id)), name: a.name, tier: t, tn: TIERS[t][1], pr: a.pr,
     w: a.w, l: a.l, k: a.k, d: a.d, sw: a.sw, sl: a.sl, av: a.av || '', bn: a.bn || '', bio: a.bio || '',
-    vf: inv.includes('a_verificado') ? 1 : 0, bp: inv.includes('bp1') ? 1 : 0, cv: cvOf(a),
+    lvl: lvOf(a), vf: inv.includes('a_verificado') ? 1 : 0, bp: inv.includes('bp1') ? 1 : 0, cv: cvOf(a),
     ct: ctOf(a), own: (me && me.id === a.id) ? Object.keys(PF_EX).filter(k => pfHas(a, k)) : [], st: inMatch(a.id) ? 2 : (isOn(a.id) ? 1 : 0), fc: (a.fr || []).length });
 }
 
