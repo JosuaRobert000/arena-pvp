@@ -10,7 +10,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 
 const WP = { m4: { dmg: 21, hd: 33, rate: .09 }, g3: { dmg: 30, hd: 50, rate: .13 }, fal: { dmg: 34, hd: 56, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, awp: { dmg: 130, hd: 250, rate: 1.45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
 const DRUMS = [[-24.5, -1.5], [24.5, 1.5], [-11, -8.5], [11, 8.5], [2, -12.5], [-2, 12.5], [-26, 12], [26, -12], [10.7, -4.2], [-10.7, 4.2], [10.7, -3.2], [-10.7, 3.2], [-42.5, -14.4], [42.5, 14.4], [-9.5, -30.5], [9.5, 30.5], [-34, 5.5], [34, -5.5]]; // posicoes iniciais dos tambores (mesma ordem do cliente)
-const ROUND_TIME = 240, WINS = 5, BETWEEN = 3500, OVER_WAIT = 10000, MAX_PER_TEAM = 5;
+const ROUND_TIME = 240, WINS = 5, BETWEEN = 3500, OVER_WAIT = 15000, MAX_PER_TEAM = 5;
 
 
 // ===================== PWA (app instalavel) =====================
@@ -213,6 +213,7 @@ function applyRanked(r, winTeam) {
     if (!won && r.left && r.left[p.team]) d = -Math.round(Math.abs(d) * Math.max(0, 1 - 0.25 * r.left[p.team])) || 0;
     if (a.pr + d < 0) d = -a.pr;
     roll(a); a.pr += d; if (won) { a.w++; a.sw++; } else { a.l++; a.sl++; } a.k += p.k; a.d += p.d;
+    p.prd = d;
     r.send(p, { t: 'rank', won, d, pf, st: { k: p.k, d: p.d, dm: Math.round(p.dm || 0) }, prof: profOf(a) });
   }
   save();
@@ -268,6 +269,7 @@ function cosOf(a) {
   return { s: g('s')[0] || '', w: g('w').join(','), a: al.join(',') };
 }
 function grant(a, item) {
+  if (/^bpl\d+$/.test(item)) { const n = parseInt(item.slice(3), 10) || 0, b = bpOf(a); b.x = Math.min(BP_LV * BP_XP, (b.x | 0) + n * BP_XP); save(); return; }
   if (item === 'bp1') { a.inv = a.inv || []; if (!a.inv.includes('bp1')) a.inv.push('bp1'); save(); return; }
   a.inv = a.inv || []; if (!a.inv.includes(item)) a.inv.push(item); a.eq = a.eq || {};
   const c = CATBY.get(item);
@@ -417,6 +419,8 @@ const BPI = [
 ].map(x => ({ id: x[0], k: x[1], n: x[2], p: 0, d: 'Passe de Batalha', r: x[3], g: '', col: x[4], tmp: false }));
 BPI.forEach(c => { CATBY.set(c.id, c); BXBY.set(c.id, c); });
 CATBY.set(BP_ID, { id: BP_ID, k: 'p', n: BP_NAME, p: BP_PRICE, d: 'Passe de Batalha', r: 'LENDÁRIO', g: '' });
+const BP_LVP = 150;
+[1, 3, 5, 10].forEach(n => CATBY.set('bpl' + n, { id: 'bpl' + n, k: 'p', n: 'Passe: +' + n + (n > 1 ? ' níveis' : ' nível'), p: BP_LVP * n, d: 'Pular níveis', r: 'LENDÁRIO', g: '' }));
 const BP_IT = { 2: 'w_bp_cromo', 4: 'a_bp_anel', 6: 'w_bp_galaxia', 9: 'w_bp_fogo', 10: 's_bp_fantasma', 13: 'a_bp_espinhos', 18: 'w_bp_esmeralda', 22: 'w_bp_obsidiana', 30: 's_bp_imperador' };
 const BPR = [];
 for (let l = 1; l <= BP_LV; l++) {
@@ -436,7 +440,8 @@ function giveItem(a, id) {
 function bpView(a) {
   const b = bpOf(a), own = (a.inv || []).includes(BP_ID) ? 1 : 0, lv = Math.min(BP_LV, Math.floor((b.x | 0) / BP_XP));
   const o = DB.orders.find(x => x.acc === a.id && x.item === BP_ID && (x.st === 'open' || x.st === 'claimed'));
-  return { t: 'bp', own, xp: b.x | 0, lv, per: BP_XP, max: BP_LV, name: BP_NAME, end: BP_END, price: BP_PRICE, coins: a.coins | 0, rows: BPR.map(r => ({ l: r.l, p: r.p, f: r.f, cp: b.p[r.l] ? 1 : 0, cf: b.f[r.l] ? 1 : 0 })), ord: o ? ordView(o) : null, pix: !!PIX_KEY };
+  const lo = DB.orders.find(x => x.acc === a.id && /^bpl\d+$/.test(x.item) && (x.st === 'open' || x.st === 'claimed'));
+  return { t: 'bp', lord: lo ? ordView(lo) : null, lp: BP_LVP, own, xp: b.x | 0, lv, per: BP_XP, max: BP_LV, name: BP_NAME, end: BP_END, price: BP_PRICE, coins: a.coins | 0, rows: BPR.map(r => ({ l: r.l, p: r.p, f: r.f, cp: b.p[r.l] ? 1 : 0, cf: b.f[r.l] ? 1 : 0 })), ord: o ? ordView(o) : null, pix: !!PIX_KEY };
 }
 function shopMsg(ws, m) {
   const out = o => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
@@ -463,6 +468,11 @@ function shopMsg(ws, m) {
     if (!PIX_KEY) return out({ t: 'autherr', m: 'Pagamento ainda não configurado pelo dono do jogo' });
     const c = CATBY.get(String(m.item || ''));
     if (!c) return out({ t: 'autherr', m: 'Item inválido' });
+    if (/^bpl\d+$/.test(c.id)) {
+      if (!(a.inv || []).includes(BP_ID)) return out({ t: 'autherr', m: 'Compre o Passe de Batalha primeiro' });
+      const lv = Math.min(BP_LV, Math.floor((bpOf(a).x | 0) / BP_XP)), n = parseInt(c.id.slice(3), 10);
+      if (lv + n > BP_LV) return out({ t: 'autherr', m: 'Esse pacote passa do nível máximo (' + BP_LV + ')' });
+    }
     if ((a.inv || []).includes(c.id)) return out({ t: 'autherr', m: 'Você já tem esse item' });
     let o = DB.orders.find(x => x.acc === a.id && x.item === c.id && (x.st === 'open' || x.st === 'claimed'));
     if (!o) {
@@ -618,7 +628,14 @@ class Room {
   send(p, o) { if (p.ws.readyState === 1) p.ws.send(JSON.stringify(o)); }
   all(o, except) { const s = JSON.stringify(o); for (const p of this.players.values()) if (p !== except && p.ws.readyState === 1) p.ws.send(s); }
   list() { return [...this.players.values()]; }
-  roster() { return this.list().map(p => ({ id: p.id, name: p.name, team: p.team, w: p.w, h: p.h | 0, ready: p.ready, k: p.k, d: p.d, c: cosOf(p.acct) })); }
+  roster() {
+    // sala ranqueada: antes da partida começar, quem é MAIOR CAMPEÃO (patente 7) aparece como "?"
+    const hide = this.ranked && !this.rev && (this.phase === 'lobby' || this.phase === 'pick');
+    return this.list().map(p => {
+      const rk = p.acct ? tierOf(p.acct.pr) : -1, hd = hide && rk >= 7;
+      return { id: p.id, name: hd ? '?' : p.name, team: p.team, w: p.w, h: p.h | 0, ready: p.ready, k: p.k, d: p.d, c: hd ? cosOf(null) : cosOf(p.acct), rk: hd ? 8 : rk, hid: hd ? 1 : 0 };
+    });
+  }
   sendRoster() { this.all({ t: 'roster', players: this.roster(), host: this.host, phase: this.phase }); }
   join(ws, name, acct) {
     const pl = this.list();
@@ -628,7 +645,7 @@ class Room {
     if (c[team] >= MAX_PER_TEAM) return null;
     const used = new Set(pl.filter(p => p.team === team).map(p => p.slot));
     let slot = 0; while (used.has(slot)) slot++;
-    const p = { id: nextId++, ws, name, team, slot, w: 'm4', ready: false, in: false, alive: false, hp: 100, ar: 80, k: 0, d: 0, rollUntil: 0, rollCd: 0, x: 0, y: 0, z: 0, yw: 0, pt: 0, kn: 0, lastT: Date.now(), lastHit: 0, lastFire: 0, bucket: 60, bt: Date.now(), room: this };
+    const p = { id: nextId++, ws, name, team, slot, w: 'm4', ready: false, in: false, alive: false, hp: 100, ar: 80, as: 0, k: 0, d: 0, rollUntil: 0, rollCd: 0, x: 0, y: 0, z: 0, yw: 0, pt: 0, kn: 0, lastT: Date.now(), lastHit: 0, lastFire: 0, bucket: 60, bt: Date.now(), room: this };
     p.acct = acct || null;
     this.players.set(p.id, p);
     if (this.ranked && acct) { this.arrived.add(acct.id); if (this.arrived.size >= this.exp.size) setTimeout(() => this.begin(), 1500); }
@@ -671,8 +688,8 @@ class Room {
     clearTimeout(this.pickT); this.pickT = null;
     const rd = this.list().filter(p => p.ready), c = [0, 0]; rd.forEach(p => c[p.team]++);
     if (!c[0] || !c[1]) { this.resetToLobby('Aguardando adversários'); return; }
-    this.sc = [0, 0]; this.rn = 0;
-    this.list().forEach(p => { p.k = 0; p.d = 0; p.dm = 0; });
+    this.sc = [0, 0]; this.rn = 0; this.rev = true;
+    this.list().forEach(p => { p.k = 0; p.d = 0; p.dm = 0; p.as = 0; });
     this.all({ t: 'start', players: this.roster() });
     this.startRound();
   }
@@ -707,15 +724,17 @@ class Room {
     if ((v.sh || 0) > 0) { const a = Math.min(v.sh, amt); v.sh -= a; amt -= a; if (v.sh <= 0) { v.sh = 0; this.all({ t: 'fx', id: v.id, k: 'shx' }); } }
     return amt;
   }
+  rec(v, o) { if (!o || o.id === v.id) return; (v.dbs = v.dbs || {})[o.id] = Date.now(); }
+  asst(v, o) { const now = Date.now(); for (const id of Object.keys(v.dbs || {})) { const q = this.players.get(+id); if (q && q.id !== o.id && q.team === o.team && now - v.dbs[id] < 10000) q.as = (q.as | 0) + 1; } v.dbs = {}; }
   hlFx(v, d) { this.all({ t: 'fx', id: v.id, k: 'hl', d }); }
   heal(v, n) { if (!v.alive) return; const h = Math.min(100, v.hp + n); if (h === v.hp) return; v.hp = h; this.all({ t: 'hp', v: v.id, hp: Math.round(v.hp * 10) / 10, ar: Math.round(v.ar * 10) / 10 }); }
   bombDmg(o, v, base, now) {
     let amt = this.mod(v, base, now); const raw = amt;
     if (v.ar > 0) { const a = Math.min(v.ar, amt * .5); v.ar -= a; amt -= a; }
     if (o) o.dm = (o.dm || 0) + Math.max(0, Math.min(raw, v.hp));
-    v.hp -= amt;
+    v.hp -= amt; this.rec(v, o);
     const out = { t: 'dmg', v: v.id, k: o ? o.id : 0, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: 0, fr: 1 };
-    if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; mis(o, 'k'); o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; o.uc = Math.min(100, (o.uc || 0) + 15); } }
+    if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; mis(o, 'k'); this.asst(v, o); o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; o.uc = Math.min(100, (o.uc || 0) + 15); } }
     this.all(out);
     if (!v.alive) { this.sendRoster(); this.check(); if (this.phase !== 'live') return false; }
     return true;
@@ -782,12 +801,14 @@ class Room {
     if (this.sc[0] >= WINS || this.sc[1] >= WINS) {
       this.phase = 'over'; { const wt = this.sc[0] >= WINS ? 0 : 1; misAll(this, q => { mis(q, 'mp'); if (q.team === wt) mis(q, 'mw'); }); }
       if (this.ranked && !this.closed) { this.closed = true; applyRanked(this, this.sc[0] >= WINS ? 0 : 1); }
-      this.timer = setTimeout(() => { if (this.ranked) this.all({ t: 'rkclose' }); else this.resetToLobby(); }, this.ranked ? 9000 : OVER_WAIT);
+      const wt = this.sc[0] >= WINS ? 0 : 1;
+      this.all({ t: 'mend', w: wt, sc: this.sc, ranked: !!this.ranked, players: this.list().filter(p => p.in || p.k || p.d).map(p => ({ id: p.id, name: p.name, team: p.team, k: p.k | 0, d: p.d | 0, a: p.as | 0, dm: Math.round(p.dm || 0), rk: p.acct ? tierOf(p.acct.pr) : -1, pr: p.acct ? p.acct.pr : 0, prd: this.ranked ? (p.prd | 0) : 0, h: p.h | 0 })) });
+      this.timer = setTimeout(() => { if (this.ranked) this.all({ t: 'rkclose' }); else this.resetToLobby(); }, this.ranked ? 16000 : OVER_WAIT);
     } else this.timer = setTimeout(() => this.startRound(), BETWEEN);
   }
   resetToLobby(msg) {
-    this.stop(); this.phase = 'lobby'; this.sc = [0, 0];
-    this.list().forEach(p => { p.ready = false; p.in = false; p.alive = false; p.k = 0; p.d = 0; });
+    this.stop(); this.phase = 'lobby'; this.sc = [0, 0]; this.rev = false;
+    this.list().forEach(p => { p.ready = false; p.in = false; p.alive = false; p.k = 0; p.d = 0; p.as = 0; });
     this.all({ t: 'lobby', msg: msg || '' });
     this.sendRoster();
   }
@@ -833,9 +854,9 @@ class Room {
         let amt = this.mod(v, FIRE_DMG, now); const raw = amt;
         if (v.ar > 0) { const a = Math.min(v.ar, amt * .5); v.ar -= a; amt -= a; }
         if (o) o.dm = (o.dm || 0) + Math.max(0, Math.min(raw, v.hp));
-        v.hp -= amt;
+        v.hp -= amt; this.rec(v, o);
         const out = { t: 'dmg', v: v.id, k: o ? o.id : 0, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: 0, fr: 1 };
-        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; mis(o, 'k'); o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; } }
+        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; mis(o, 'k'); this.asst(v, o); o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; } }
         this.all(out);
         if (!v.alive) { this.sendRoster(); this.check(); if (this.phase !== 'live') return; }
       }
@@ -938,9 +959,9 @@ class Room {
         if (v.ar > 0) { const a = Math.min(v.ar, amt * .5); v.ar -= a; amt -= a; }
         p.dm = (p.dm || 0) + Math.max(0, Math.min(raw, v.hp));
         p.uc = Math.min(100, (p.uc || 0) + raw / 2.5);
-        v.hp -= amt;
+        v.hp -= amt; this.rec(v, p);
         const out = { t: 'dmg', v: v.id, k: p.id, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: knife ? 1 : 0 };
-        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; p.k++; mis(p, 'k'); if (m.hd && !knife) mis(p, 'hs'); p.ar = Math.min(100, p.ar + 12); p.uc = Math.min(100, (p.uc || 0) + 15); out.hp = 0; out.kar = p.ar; }
+        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; p.k++; mis(p, 'k'); this.asst(v, p); if (m.hd && !knife) mis(p, 'hs'); p.ar = Math.min(100, p.ar + 12); p.uc = Math.min(100, (p.uc || 0) + 15); out.hp = 0; out.kar = p.ar; }
         this.all(out);
         if (!v.alive) { this.sendRoster(); this.check(); }
         break;
