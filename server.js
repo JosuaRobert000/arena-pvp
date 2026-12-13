@@ -297,6 +297,7 @@ const CAT = [
   ['a_pf_bn_verificado', 'a', 'Banner Verificado', 1000, 'Exclusivo: banner dourado "Verificado" para o seu perfil (escolha em PERFIL → EDITAR)', 'LENDÁRIO'],
   ['a_pf_verificado', 'a', 'Avatar + Banner Verificado', 1000, 'Exclusivo: avatar e banner dourados "Verificado" para o seu perfil (escolha em PERFIL → EDITAR)', 'LENDÁRIO'],
   ['a_verificado', 'a', 'Selo de Verificado', 1000, 'Selo dourado animado de verificado ao lado do seu nome no perfil e nas partidas', 'LENDÁRIO'],
+  ['nick1', 'n', 'Troca de Nick', 3000, 'Mude o nome da sua conta. Vale 1 troca: depois de pago, digite o novo nome aqui na loja', 'ÉPICO'],
 ].map(x => ({ id: x[0], k: x[1], n: x[2], p: x[3], d: x[4], r: x[5], g: x[6] || '' }));
 const CATBY = new Map(CAT.map(c => [c.id, c]));
 DB.orders = DB.orders || []; DB.nextOrd = DB.nextOrd || 1;
@@ -323,6 +324,7 @@ function cosOf(a) {
   return o;
 }
 function grant(a, item) {
+  if (item === 'nick1') { a.nk = (a.nk | 0) + 1; save(); return; }
   if (/^bpl\d+$/.test(item)) { const n = parseInt(item.slice(3), 10) || 0, b = bpOf(a); b.x = Math.min(BP_LV * BP_XP, (b.x | 0) + n * BP_XP); save(); return; }
   if (item === 'bp1') { a.inv = a.inv || []; if (!a.inv.includes('bp1')) a.inv.push('bp1'); save(); return; }
   a.inv = a.inv || []; if (!a.inv.includes(item)) a.inv.push(item); a.eq = a.eq || {};
@@ -441,7 +443,7 @@ function misMsg(ws, m) {
     const l = m.l | 0, tr = m.tr === 'f' ? 'f' : 'p', b = bpOf(a), r = BPR[l - 1];
     if (r && l <= Math.floor((b.x | 0) / BP_XP) && !b[tr][l] && r[tr] && (tr === 'f' || (a.inv || []).includes(BP_ID))) {
       b[tr][l] = 1; const w = r[tr];
-      if (w.c) a.coins = (a.coins | 0) + w.c; else if (w.i) giveItem(a, w.i);
+      if (w.c) a.coins = (a.coins | 0) + w.c; else if (w.nk) a.nk = (a.nk | 0) + 1; else if (w.i) giveItem(a, w.i);
       save();
     }
     return out(bpView(a));
@@ -465,7 +467,7 @@ function misMsg(ws, m) {
 }
 
 /* ===== passe de batalha (pago, via Pix) ===== */
-const BP_ID = 'bp1', BP_PRICE = 2999, BP_LV = 30, BP_XP = 120, BP_END = Date.parse('2027-03-01T03:00:00Z'), BP_NAME = 'Passe de Batalha · Temporada 1';
+const BP_ID = 'bp1', BP_PRICE = 2999, BP_LV = 31, BP_XP = 120, BP_END = Date.parse('2027-03-01T03:00:00Z'), BP_NAME = 'Passe de Batalha · Temporada 1';
 const BPI = [
   ['w_bp_cromo', 'w', 'Cromo Espelhado', 'LENDÁRIO', '#dfe8f2'],
   ['w_bp_galaxia', 'w', 'Galáxia', 'LENDÁRIO', '#6a4cff'],
@@ -485,7 +487,7 @@ const BP_IT = { 2: 'w_bp_cromo', 4: 'a_bp_anel', 6: 'w_bp_galaxia', 9: 'w_bp_fog
 const BPR = [];
 for (let l = 1; l <= BP_LV; l++) {
   const it = BP_IT[l] ? BXBY.get(BP_IT[l]) : null;
-  BPR.push({ l, p: it ? { i: it.id, n: it.n, k: it.k, col: it.col } : { c: Math.round((50 + 5 * l) / 10) * 10 }, f: l % 5 === 0 ? { c: 50 } : null });
+  BPR.push({ l, p: l === 31 ? { nk: 1, n: 'Troca de Nick' } : it ? { i: it.id, n: it.n, k: it.k, col: it.col } : { c: Math.round((50 + 5 * l) / 10) * 10 }, f: l === 31 ? { i: 'a_bolsa_arg', n: 'Bolsa da Argentina', k: 'a', col: '#74acdf', shop: 1 } : l % 5 === 0 ? { c: 50 } : null });
 }
 const BPX = { k: 4, hs: 2, rw: 6, mp: 20, mw: 15, sk: 1 };
 function bpOf(a) { if (!a.bp) a.bp = { x: 0, p: {}, f: {} }; return a.bp; }
@@ -510,7 +512,7 @@ function shopMsg(ws, m) {
   if (!a) return out({ t: 'autherr', m: 'Entre na sua conta ranqueada para usar a loja' });
   expireOrders(); purge(a);
   const mine = () => DB.orders.filter(o => o.acc === a.id).slice(-12).map(ordView);
-  const state = () => out({ t: 'shop', cat: CAT, inv: a.inv || [], eq: eqView(a), orders: mine(), pix: !!PIX_KEY });
+  const state = () => out({ t: 'shop', cat: CAT, inv: a.inv || [], eq: eqView(a), orders: mine(), pix: !!PIX_KEY, nk: a.nk | 0 });
   if (m.t === 'shop') return state();
   if (m.t === 'equip') {
     const k = String(m.slot || ''), it = String(m.item || '');
@@ -523,6 +525,18 @@ function shopMsg(ws, m) {
     else { l = l.filter(i => { const d = CATBY.get(i); return d && grpOf(d) !== grpOf(c); }); l.push(it); }
     a.eq[k] = l;
     save(); return state();
+  }
+  if (m.t === 'rename') {
+    if ((a.nk | 0) < 1) return out({ t: 'autherr', m: 'Para trocar o nome, compre a Troca de Nick na loja (R$ 30,00)' });
+    const nn = cleanName(m.name);
+    if (nn.length < 3) return out({ t: 'autherr', m: 'Nome precisa de 3 a 14 caracteres' });
+    const ex = byName.get(nn.toLowerCase());
+    if (ex && ex.id !== a.id) return out({ t: 'autherr', m: 'Esse nome já existe' });
+    if (nn === a.name) return out({ t: 'autherr', m: 'Esse já é o seu nome' });
+    byName.delete(a.name.toLowerCase()); a.name = nn; byName.set(nn.toLowerCase(), a); a.nk = (a.nk | 0) - 1; a.nchg = (a.nchg | 0) + 1;
+    DB.orders.forEach(o => { if (o.acc === a.id) o.name = nn; });
+    save(); try { pushSoc(a.id); pushFriendsOf(a); } catch (_) { }
+    return out({ t: 'renamed', name: nn, nk: a.nk | 0 });
   }
   if (m.t === 'buy') {
     if (!PIX_KEY) return out({ t: 'autherr', m: 'Pagamento ainda não configurado pelo dono do jogo' });
@@ -546,7 +560,7 @@ function shopMsg(ws, m) {
       o = { id, acc: a.id, name: a.name, item: c.id, cents, st: 'open', ts: Date.now(), tx: 'ARENA' + id };
       DB.orders.push(o); save();
     }
-    return out({ t: 'order', o: ordView(o), cat: CAT, inv: a.inv || [], eq: eqView(a), orders: mine(), pix: true });
+    return out({ t: 'order', o: ordView(o), cat: CAT, inv: a.inv || [], eq: eqView(a), orders: mine(), pix: true, nk: a.nk | 0 });
   }
   if (m.t === 'claim') {
     const o = DB.orders.find(x => x.id === (m.order | 0) && x.acc === a.id);
@@ -1110,7 +1124,7 @@ function pfMsg(ws, m) {
 }
 
 const socks = new Map(), parties = new Map(), partyOf = new Map(); let nextParty = 1;
-const FR_T = ['soc', 'fradd', 'frok', 'frno', 'frdel', 'pinv', 'pacc', 'pno', 'pleave', 'pkick', 'pgo'];
+const FR_T = ['soc', 'fradd', 'frok', 'frno', 'frdel', 'pinv', 'pacc', 'pno', 'pleave', 'pkick', 'pgo', 'rinv'];
 const sockSend = (id, o) => { const s = socks.get(id); if (s && s.size) { const j = JSON.stringify(o); s.forEach(w => { if (w.readyState === 1) w.send(j); }); } };
 const isOn = id => { const s = socks.get(id); return !!(s && s.size); };
 const inMatch = id => { for (const r of rooms.values()) for (const p of r.players.values()) if (p.acct && p.acct.id === id) return r; return null; };
@@ -1196,6 +1210,15 @@ function socMsg(ws, m) {
     if (P.room && rooms.get(P.room)) sockSend(a.id, { t: 'pgo', room: P.room, from: (DB.acc[P.lead] || {}).name || '' });
     return;
   }
+  if (m.t === 'rinv') {
+    const R0 = inMatch(a.id); if (!R0 || R0.ranked || /^R\d{4}$/.test(R0.code)) return say('Entre em uma sala sua para convidar', 1);
+    if (!T || !a.fr.includes(T.id)) return say('Só dá para convidar amigos', 1);
+    if (!isOn(T.id)) return say(T.name + ' está offline', 1);
+    if (inMatch(T.id)) return say(T.name + ' já está em uma sala', 1);
+    if (R0.players.size >= 10) return say('Sala cheia', 1);
+    const ik = a.id + '>' + T.id, nw = Date.now(); a.rinvT = a.rinvT || {}; if (nw - (a.rinvT[T.id] || 0) < 8000) return say('Aguarde um pouco para convidar de novo', 1);
+    a.rinvT[T.id] = nw; sockSend(T.id, { t: 'rinv', room: R0.code, from: a.name }); return say('Convite enviado para ' + T.name);
+  }
   if (m.t === 'pno') { const P = parties.get(parseInt(m.pid, 10)); if (P) { P.inv.delete(a.id); pushSoc(P.lead); } return; }
   if (m.t === 'pleave') { partyLeave(a.id); return; }
   if (m.t === 'pkick') {
@@ -1222,7 +1245,7 @@ wss.on('connection', ws => {
     if (!pl) {
       if (m.t === 'pfget' || m.t === 'pfset') { pfMsg(ws, m); return; }
       if (['cfg', 'lb', 'tok', 'reg', 'login', 'glogin', 'prof'].includes(m.t)) { authMsg(ws, m); return; }
-      if (['shop', 'buy', 'claim', 'equip'].includes(m.t)) { shopMsg(ws, m); return; }
+      if (['shop', 'buy', 'claim', 'equip', 'rename'].includes(m.t)) { shopMsg(ws, m); return; }
       if (['ms', 'msc', 'box', 'bp', 'bpc'].includes(m.t)) { misMsg(ws, m); return; }
       if (FR_T.includes(m.t)) { socMsg(ws, m); return; }
       if (m.t === 'queue') { qJoin(ws, m); return; }
