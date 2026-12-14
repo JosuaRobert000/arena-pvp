@@ -10,7 +10,7 @@ const FLAT = !fs.existsSync(path.join(__dirname, 'public'));
 const PUB = FLAT ? __dirname : path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
 
-const WP = { gpist: { dmg: 20, hd: 34, rate: .075 }, rambo: { dmg: 22, hd: 34, rate: .065 }, m4: { dmg: 21, hd: 33, rate: .09 }, g3: { dmg: 30, hd: 50, rate: .13 }, ak: { dmg: 27, hd: 54, rate: .105 }, fal: { dmg: 34, hd: 56, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, awp: { dmg: 130, hd: 250, rate: 1.45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
+const WP = { gpist: { dmg: 20, hd: 34, rate: .075 }, rambo: { dmg: 20, hd: 32, rate: .07 }, m4: { dmg: 21, hd: 33, rate: .09 }, g3: { dmg: 30, hd: 50, rate: .13 }, ak: { dmg: 27, hd: 54, rate: .105 }, fal: { dmg: 34, hd: 56, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, awp: { dmg: 130, hd: 250, rate: 1.45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
 const DRUMS = [[-24.5, -1.5], [24.5, 1.5], [-11, -8.5], [11, 8.5], [2, -12.5], [-2, 12.5], [-26, 12], [26, -12], [10.7, -4.2], [-10.7, 4.2], [10.7, -3.2], [-10.7, 3.2], [-42.5, -14.4], [42.5, 14.4], [-9.5, -30.5], [9.5, 30.5], [-34, 5.5], [34, -5.5]]; // posicoes iniciais dos tambores (mesma ordem do cliente)
 const ROUND_TIME = 240, WINS = 5, BETWEEN = 3500, OVER_WAIT = 15000, MAX_PER_TEAM = 5;
 
@@ -82,7 +82,7 @@ function genZones() { // cada fechamento é sorteado na hora da rodada, mas só 
   }
   return out;
 }
-const HERO_CD = [7, 20, 15, 18, 0]; // recarga da habilidade (s) por personagem: 0 Vulto, 1 Muralha, 2 Curandeiro, 3 Caçador
+const HERO_CD = [8, 18, 15, 16, 0]; // recarga da habilidade (s) por personagem: 0 Vulto, 1 Muralha, 2 Curandeiro, 3 Caçador
 const FIRE_R = 3.2, FIRE_DMG = 8, FIRE_T = 7; // molotov: raio (m), dano por tick de 0,5 s, duração (s)
 let DB = { acc: {}, nextAcc: 1 };
 try { DB = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (_) { }
@@ -292,8 +292,8 @@ const CAT = [
   ['w_dragao_g3', 'w', 'G3 Dragão Azul', 200, 'Skin exclusiva da G3: dragão de chamas azuis', 'LENDÁRIO', 'g3'],
   ['w_dragao_fal', 'w', 'Parafal Dragão Azul', 200, 'Skin exclusiva da Parafal: dragão de chamas azuis', 'LENDÁRIO', 'fal'],
   ['w_dragao_awp', 'w', 'AWP Dragão Azul', 200, 'Skin exclusiva da AWP: dragão de chamas azuis', 'LENDÁRIO', 'awp'],
-  ['w_vazio_awp', 'w', 'AWP Núcleo do Vazio', 200, 'Skin exclusiva da AWP: fumaça negra, criatura das sombras e luneta sombria', 'LENDÁRIO', 'awp'],
-  ['w_vazio_ak', 'w', 'AK-47 Núcleo do Vazio', 200, 'Skin exclusiva da AK-47: fumaça negra e criatura das sombras orbitando a arma', 'LENDÁRIO', 'ak'],
+  ['w_vazio_awp', 'w', 'AWP Núcleo do Vazio', 1000, 'Skin exclusiva da AWP: fumaça negra, criatura das sombras e luneta sombria', 'LENDÁRIO', 'awp'],
+  ['w_vazio_ak', 'w', 'AK-47 Núcleo do Vazio', 1000, 'Skin exclusiva da AK-47: fumaça negra e criatura das sombras orbitando a arma', 'LENDÁRIO', 'ak'],
   ['s_chefe', 's', 'Terno Chefe', 500, 'Terno preto, máscara preta, óculos de chefe e boina', 'ÉPICO'],
   ['a_bolsa_brasil', 'a', 'Bolsa do Brasil', 250, 'Mochila verde e amarela com a bandeira do Brasil', 'RARO', 'bolsa'],
   ['a_bolsa_fra', 'a', 'Bolsa da França', 250, 'Mochila azul, branca e vermelha com a bandeira da França', 'RARO', 'bolsa'],
@@ -842,7 +842,7 @@ class Room {
   sendAb(p) { this.send(p, { t: 'abs', v: 174, h: p.h | 0, s: Math.max(0, Math.ceil(((p.cdS || 0) - Date.now()) / 100) / 10), u: Math.floor(p.uc || 0), rm: p.rbM ? 1 : 0 }); }
   // escudo / fortaleza reduzem o dano recebido
   mod(v, amt, now) {
-    if (now < (v.fort || 0)) amt *= .5;
+    if (now < (v.fort || 0)) amt *= .6;
     if ((v.sh || 0) > 0) { const a = Math.min(v.sh, amt); v.sh -= a; amt -= a; if (v.sh <= 0) { v.sh = 0; this.all({ t: 'fx', id: v.id, k: 'shx' }); } }
     return amt;
   }
@@ -864,9 +864,10 @@ class Room {
   abTick(dt) {
     const now = Date.now(); this.abT = (this.abT || 0) + dt;
     for (const p of this.players.values()) {
+      if (p.rbM && p.alive && now > (p.rbU || 0)) { p.rbM = 0; p.w = p.w0 || 'm4'; this.all({ t: 'fx', id: p.id, k: 'rbx' }); this.sendAb(p); }
       if (p.rbM && !p.alive) { p.rbM = 0; p.w = p.w0 || 'm4'; this.all({ t: 'fx', id: p.id, k: 'rbx' }); this.sendAb(p); }
       if (!p.in || !p.alive) continue;
-      p.uc = Math.min(100, (p.uc || 0) + (p.rbM ? 0 : (p.h | 0) === 4 ? 100 / 120 : 1.0) * dt);
+      p.uc = Math.min(100, (p.uc || 0) + (p.rbM ? 0 : (p.h | 0) === 4 ? 100 / 100 : 1.0) * dt);
       if (p.sh > 0 && now > p.shU) { p.sh = 0; this.all({ t: 'fx', id: p.id, k: 'shx' }); }
       if (p.inv && now > p.inv) { p.inv = 0; this.all({ t: 'fx', id: p.id, k: 'invx' }); }
       if (p.fort && now > p.fort) { p.fort = 0; this.all({ t: 'fx', id: p.id, k: 'fortx' }); }
@@ -875,7 +876,7 @@ class Room {
     for (const z of this.hz || []) {
       if (now >= z.next && now < z.until) {
         z.next = now + 500;
-        for (const q of this.players.values()) if (q.in && q.alive && q.team === z.team && Math.hypot(q.x - z.x, q.z - z.z) <= 7) { this.heal(q, 5); this.hlFx(q, .8); }
+        for (const q of this.players.values()) if (q.in && q.alive && q.team === z.team && Math.hypot(q.x - z.x, q.z - z.z) <= 7) { this.heal(q, 4); this.hlFx(q, .8); }
       }
     }
     this.hz = (this.hz || []).filter(z => now < z.until);
@@ -1110,11 +1111,11 @@ class Room {
           if (h === 0) { p.dashU = now + 450; this.all({ t: 'fx', id: p.id, k: 'dash' }, p); }
           else if (h === 1) { p.sh = 60; p.shU = now + 6000; this.all({ t: 'fx', id: p.id, k: 'sh', d: 6 }); }
           else if (h === 2) {
-            for (const q of this.players.values()) if (q.in && q.alive && q.team === p.team && Math.hypot(q.x - p.x, q.z - p.z) <= 9) { this.heal(q, 35); this.hlFx(q, 1.6); }
+            for (const q of this.players.values()) if (q.in && q.alive && q.team === p.team && Math.hypot(q.x - p.x, q.z - p.z) <= 9) { this.heal(q, 30); this.hlFx(q, 1.6); }
             this.all({ t: 'fx', id: p.id, k: 'heal' });
           } else {
             const ids = []; for (const q of this.players.values()) if (q.in && q.alive && q.team !== p.team && Math.hypot(q.x - p.x, q.z - p.z) <= 40) ids.push(q.id);
-            for (const q of this.players.values()) if (q.in && q.team === p.team) this.send(q, { t: 'mark', ids, d: 5 });
+            for (const q of this.players.values()) if (q.in && q.team === p.team) this.send(q, { t: 'mark', ids, d: 6 });
             this.all({ t: 'fx', id: p.id, k: 'scan' });
           }
           this.sendAb(p);
@@ -1122,13 +1123,13 @@ class Room {
           if ((p.uc || 0) < 99.5) { this.sendAb(p); break; }
           if (h === 4) {
             if (p.rbM) break;
-            p.w0 = p.w; p.w = 'rambo'; p.rbM = 1; this.all({ t: 'fx', id: p.id, k: 'rb', d: 260 });
+            p.w0 = p.w; p.w = 'rambo'; p.rbM = 1; p.rbU = now + 30000; this.all({ t: 'fx', id: p.id, k: 'rb', d: 260 });
           } else if (h === 3) {
             const x = Number(m.x), z = Number(m.z);
             if (!isFinite(x) || !isFinite(z) || Math.abs(x) > 56 || Math.abs(z) > 34 || Math.hypot(x - p.x, z - p.z) > 90) break;
             this.bm = this.bm || []; this.bm.push({ x, z, o: p.id, team: p.team, at: now + 1400 });
             this.all({ t: 'fx', id: p.id, k: 'bomb', x: +x.toFixed(2), z: +z.toFixed(2), d: 1.4 });
-          } else if (h === 0) { p.inv = now + 4500; this.all({ t: 'fx', id: p.id, k: 'inv', d: 4.5 }); }
+          } else if (h === 0) { p.inv = now + 4000; this.all({ t: 'fx', id: p.id, k: 'inv', d: 4 }); }
           else if (h === 1) { p.fort = now + 7000; p.regT = 0; this.all({ t: 'fx', id: p.id, k: 'fort', d: 7 }); }
           else { this.hz = this.hz || []; this.hz.push({ x: p.x, z: p.z, team: p.team, until: now + 8000, next: now + 300 }); this.all({ t: 'fx', id: p.id, k: 'zone', x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: 7, d: 8 }); }
           p.uc = 0; this.sendAb(p);
