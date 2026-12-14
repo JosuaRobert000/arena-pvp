@@ -10,7 +10,7 @@ const FLAT = !fs.existsSync(path.join(__dirname, 'public'));
 const PUB = FLAT ? __dirname : path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
 
-const WP = { gpist: { dmg: 20, hd: 34, rate: .075 }, rambo: { dmg: 20, hd: 32, rate: .07 }, m4: { dmg: 21, hd: 33, rate: .09 }, g3: { dmg: 30, hd: 50, rate: .13 }, ak: { dmg: 27, hd: 54, rate: .105 }, fal: { dmg: 34, hd: 56, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, awp: { dmg: 130, hd: 250, rate: 1.45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
+const WP = { gpist: { dmg: 20, hd: 34, rate: .075 }, rambo: { dmg: 16, hd: 26, rate: .07 }, m4: { dmg: 21, hd: 33, rate: .09 }, g3: { dmg: 30, hd: 50, rate: .13 }, ak: { dmg: 27, hd: 54, rate: .105 }, fal: { dmg: 34, hd: 56, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, awp: { dmg: 130, hd: 250, rate: 1.45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
 const DRUMS = [[-24.5, -1.5], [24.5, 1.5], [-11, -8.5], [11, 8.5], [2, -12.5], [-2, 12.5], [-26, 12], [26, -12], [10.7, -4.2], [-10.7, 4.2], [10.7, -3.2], [-10.7, 3.2], [-42.5, -14.4], [42.5, 14.4], [-9.5, -30.5], [9.5, 30.5], [-34, 5.5], [34, -5.5]]; // posicoes iniciais dos tambores (mesma ordem do cliente)
 const ROUND_TIME = 240, WINS = 5, BETWEEN = 3500, OVER_WAIT = 15000, MAX_PER_TEAM = 5;
 
@@ -82,7 +82,7 @@ function genZones() { // cada fechamento é sorteado na hora da rodada, mas só 
   }
   return out;
 }
-const HERO_CD = [8, 18, 15, 16, 0]; // recarga da habilidade (s) por personagem: 0 Vulto, 1 Muralha, 2 Curandeiro, 3 Caçador
+const HERO_CD = [8, 18, 25, 16, 0, 45, 30, 22, 25, 30]; // recarga da habilidade (s) por personagem: 0 Vulto, 1 Muralha, 2 Curandeiro, 3 Caçador
 const FIRE_R = 3.2, FIRE_DMG = 8, FIRE_T = 7; // molotov: raio (m), dano por tick de 0,5 s, duração (s)
 let DB = { acc: {}, nextAcc: 1 };
 try { DB = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (_) { }
@@ -325,6 +325,31 @@ const ordView = o => ({ id: o.id, item: o.item, cents: o.cents, st: o.st, ts: o.
 const eqList = (a, k) => { const v = a && a.eq ? a.eq[k] : null; return Array.isArray(v) ? v.slice() : (v ? [v] : []); };
 const grpOf = c => c.k === 's' ? 's' : (c.g || (c.k === 'a' ? c.id : '*'));
 const eqView = a => ({ s: eqList(a, 's'), w: eqList(a, 'w'), a: eqList(a, 'a') });
+// ===== CONQUISTAS: títulos e molduras de perfil =====
+const ACH = [
+  { id: 'pb', ic: '🩸', n: 'Primeiro Sangue', d: 'Faça 1 abate', st: 'kl', g: 1, t: 'Novato', f: '' },
+  { id: 'k100', ic: '🎖️', n: 'Soldado', d: 'Faça 100 abates', st: 'kl', g: 100, t: 'Soldado', f: 'prata' },
+  { id: 'k500', ic: '🔥', n: 'Exterminador', d: 'Faça 500 abates', st: 'kl', g: 500, t: 'Exterminador', f: 'fogo' },
+  { id: 'hs100', ic: '💀', n: 'Cabeça Quente', d: 'Acerte 100 tiros na cabeça', st: 'hs', g: 100, t: 'Cabeça Quente', f: 'cabeca' },
+  { id: 'awp50', ic: '🎯', n: 'Olho de Águia', d: 'Faça 50 abates com a AWP', st: 'wk.awp', g: 50, t: 'Olho de Águia', f: 'mira' },
+  { id: 'ak100', ic: '🔫', n: 'Mestre da AK', d: 'Faça 100 abates com a AK-47', st: 'wk.ak', g: 100, t: 'Mestre da AK', f: 'neon' },
+  { id: 'as100', ic: '🤝', n: 'Parceiro de Time', d: 'Faça 100 assistências', st: 'as', g: 100, t: 'Parceiro', f: 'gelo' },
+  { id: 'mp50', ic: '🛡️', n: 'Veterano', d: 'Jogue 50 partidas', st: 'mp', g: 50, t: 'Veterano', f: '' },
+  { id: 'mw25', ic: '🏅', n: 'Vencedor', d: 'Vença 25 partidas', st: 'mw', g: 25, t: 'Vencedor', f: 'louro' },
+  { id: 'mv10', ic: '⭐', n: 'MVP Supremo', d: 'Seja MVP em 10 partidas', st: 'mv', g: 10, t: 'MVP Supremo', f: 'solar' },
+  { id: 'mw100', ic: '👑', n: 'Campeão', d: 'Vença 100 partidas', st: 'mw', g: 100, t: 'Campeão', f: 'coroa' },
+];
+function acv(a, st) { const c = (a && a.ac) || {}; if (st.startsWith('wk.')) return (c.wk && c.wk[st.slice(3)]) | 0; return c[st] | 0; }
+function acAdd(a, st, n = 1) { if (!a) return; a.ac = a.ac || {}; if (st.startsWith('wk.')) { a.ac.wk = a.ac.wk || {}; const k = st.slice(3); a.ac.wk[k] = (a.ac.wk[k] | 0) + n; } else a.ac[st] = (a.ac[st] | 0) + n; }
+const achDone = (a, x) => acv(a, x.st) >= x.g;
+function achCheck(a) {
+  const nw = []; a.an = a.an || [];
+  for (const x of ACH) if (achDone(a, x) && !a.an.includes(x.id)) { a.an.push(x.id); nw.push(x); if (!a.tt && x.t) a.tt = x.id; if (!a.fm && x.f) a.fm = x.id; }
+  return nw;
+}
+function achView(a) { return ACH.map(x => ({ id: x.id, ic: x.ic, n: x.n, d: x.d, g: x.g, v: Math.min(x.g, acv(a, x.st)), t: x.t, f: x.f, ok: achDone(a, x) ? 1 : 0 })); }
+function ttOf(a) { const x = a && ACH.find(i => i.id === a.tt); return x && achDone(a, x) ? x.t : ''; }
+function fmOf(a) { const x = a && ACH.find(i => i.id === a.fm); return x && x.f && achDone(a, x) ? x.f : ''; }
 function cosOf(a) {
   if (!a) return { s: '', w: '', a: '' };
   purge(a);
@@ -829,7 +854,7 @@ class Room {
     }
     // molotov: 1 por equipe, sorteada entre os jogadores da rodada
     { const z = ZN_PTS[Math.floor(Math.random() * ZN_PTS.length)]; this.zn = { cx: z[0], cz: z[1] }; this.zst = genZones(); this.zrev = 0; for (const p of this.players.values()) p.znNext = 0; }
-    this.fz = []; this.hz = []; this.bm = []; this.pz = []; const mo = [];
+    this.fz = []; this.hz = []; this.bm = []; this.pz = []; this.ag = []; this.mn = []; this.sk = []; const mo = [];
     for (const p of this.players.values()) { p.mol = 0; p.molT = 0; }
     for (const t of [0, 1]) {
       const c = [...this.players.values()].filter(q => q.in && q.team === t);
@@ -843,6 +868,8 @@ class Room {
   // escudo / fortaleza reduzem o dano recebido
   mod(v, amt, now) {
     if (now < (v.fort || 0)) amt *= .6;
+    if (now < (v.prU || 0)) amt *= (v.prF || 1.1);
+    if ((this.hz || []).some(z => now < z.until && z.team === v.team && Math.hypot(v.x - z.x, v.z - z.z) <= 7)) amt *= .85;
     if ((v.sh || 0) > 0) { const a = Math.min(v.sh, amt); v.sh -= a; amt -= a; if (v.sh <= 0) { v.sh = 0; this.all({ t: 'fx', id: v.id, k: 'shx' }); } }
     return amt;
   }
@@ -856,18 +883,125 @@ class Room {
     if (o) o.dm = (o.dm || 0) + Math.max(0, Math.min(raw, v.hp));
     v.hp -= amt; this.rec(v, o);
     const out = { t: 'dmg', v: v.id, k: o ? o.id : 0, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: 0, fr: 1 };
-    if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; mis(o, 'k'); this.asst(v, o); o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; if ((o.h | 0) !== 4) o.uc = Math.min(100, (o.uc || 0) + 15); } }
+    if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; mis(o, 'k'); if (o.acct) acAdd(o.acct, 'kl'); this.asst(v, o); o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; if ((o.h | 0) !== 4) o.uc = Math.min(100, (o.uc || 0) + 15); } }
     this.all(out);
     if (!v.alive) { this.sendRoster(); this.check(); if (this.phase !== 'live') return false; }
     return true;
   }
+  // ===== NOVOS HERÓIS (5 Engenheiro, 6 Armadilheiro, 7 Rastreador, 8 Berserker, 9 Piloto, 10 Médico) =====
+  agAdd(p, ty, x, z, life, now) {
+    this.ag = this.ag || []; this.agId = (this.agId || 0) + 1;
+    const a = { id: this.agId, own: p.id, team: p.team, ty, x, z, until: now + life, next: now + (ty === 'tur' ? 700 : 300), lf: 0 };
+    this.ag.push(a); this.all({ t: 'agn', id: a.id, own: p.id, x: +x.toFixed(2), z: +z.toFixed(2), ty, d: life / 1000 });
+    return a;
+  }
+  agDel(a) { this.all({ t: 'agx', id: a.id }); a.until = 0; }
+  heroNew(p, k, m, now) {
+    this.ag = this.ag || []; this.mn = this.mn || [];
+    const h = p.h | 0, ENV = () => [...this.players.values()].filter(q => q.in && q.alive && q.team !== p.team);
+    const ALL = () => [...this.players.values()].filter(q => q.in && q.alive && q.team === p.team && q.id !== p.id);
+    const aimT = (L, maxD, maxA) => {
+      let best = null, ba = maxA;
+      for (const q of L) { const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > maxD || d < .4) continue; let a = Math.atan2(dx, dz) - p.yw; a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (a < ba) { ba = a; best = q; } }
+      return best;
+    };
+    const pt = maxR => { let x = num(m.x, -70, 70, p.x), z = num(m.z, -50, 50, p.z); const d = Math.hypot(x - p.x, z - p.z); if (d > maxR) { x = p.x + (x - p.x) / d * maxR; z = p.z + (z - p.z) / d * maxR; } return [x, z]; };
+    const mark = (ids, d) => { for (const q of this.players.values()) if (q.in && q.team === p.team) this.send(q, { t: 'mark', ids, d }); };
+    if (h === 5) { // ARMADILHEIRO
+      this.mn = this.mn || [];
+      const put = (x, z, life, arm) => { this.agId = (this.agId || 0) + 1; const o = { id: this.agId, own: p.id, team: p.team, x, z, arm: now + arm, until: now + life }; this.mn.push(o); for (const q of this.players.values()) if (q.in && q.team === p.team) this.send(q, { t: 'mine', id: o.id, x: +x.toFixed(2), z: +z.toFixed(2), d: life / 1000 }); };
+      if (k === 's') { const mine = this.mn.filter(o => o.own === p.id && o.until > now); while (mine.length >= 2) { const o = mine.shift(); o.until = 0; for (const q of this.players.values()) if (q.in && q.team === p.team) this.send(q, { t: 'minex', id: o.id, q: 1 }); } put(p.x, p.z, 45000, 800); }
+      else for (let i = 0; i < 6; i++) { const a = Math.PI * 2 / 6 * i + Math.random() * .6, r = 3.5 + Math.random() * 5; put(Math.max(-66, Math.min(66, p.x + Math.sin(a) * r)), Math.max(-46, Math.min(46, p.z + Math.cos(a) * r)), 15000, 700); }
+      return true;
+    }
+    if (h === 6) { // RASTREADOR
+      if (k === 's') {
+        const t = aimT(ENV(), 45, .14); if (!t) { this.send(p, { t: 'fx', id: p.id, k: 'msg', m: 'Mire em um inimigo' }); return false; }
+        t.prU = now + 8000; t.prF = 1.1; t.preyBy = 0; mark([t.id], 8); this.all({ t: 'fx', id: t.id, k: 'prey', d: 8 });
+      } else {
+        let t = null; for (const q of ENV()) if (!t || q.hp + q.ar > t.hp + t.ar) t = q; if (!t) return false;
+        t.prU = now + 10000; t.prF = 1.17; t.preyBy = p.id; mark([t.id], 10); this.all({ t: 'fx', id: t.id, k: 'prey', d: 10 });
+      }
+      return true;
+    }
+    if (h === 7) { // BERSERKER
+      if (k === 's') { p.dashU = now + 450; p.bzAt = now + 480; this.all({ t: 'fx', id: p.id, k: 'dash' }, p); }
+      else { p.furU = now + 8000; this.all({ t: 'fx', id: p.id, k: 'fur', d: 8 }); }
+      return true;
+    }
+    if (h === 8) { // PILOTO
+      if (k === 's') { for (const a of this.ag) if (a.own === p.id && a.ty === 'drone' && a.until > now) this.agDel(a); this.agAdd(p, 'drone', p.x, p.z, 8000, now); }
+      else { this.agAdd(p, 'dronen', p.x, p.z, 5000, now); for (const q of ENV()) this.send(q, { t: 'nau', d: 5 }); }
+      return true;
+    }
+    if (h === 9) { // MÉDICO
+      if (k === 's') {
+        const t = aimT(ALL(), 45, .17); if (!t) { this.send(p, { t: 'fx', id: p.id, k: 'msg', m: 'Mire em um aliado' }); return false; }
+        this.heal(t, 45); if (t.ar < 100) { t.ar = Math.min(100, t.ar + 10); this.all({ t: 'hp', v: t.id, hp: Math.round(t.hp * 10) / 10, ar: Math.round(t.ar * 10) / 10 }); } this.hlFx(t, 1.6); this.all({ t: 'fx', id: p.id, k: 'dart', to: t.id });
+      } else {
+        const rd = this.sc[0] + this.sc[1]; let c = null;
+        if (p.rvRd === rd) { this.send(p, { t: 'fx', id: p.id, k: 'msg', m: 'Reviver: só 1 uso por round' }); return false; }
+        for (const q of this.players.values()) if (q.in && !q.alive && q.team === p.team && q.dT && q.dRd === rd && now - q.dT < 30000 && (!c || q.dT > c.dT)) c = q;
+        if (!c) { this.send(p, { t: 'fx', id: p.id, k: 'msg', m: 'Nenhum aliado para reviver' }); return false; }
+        p.rvRd = rd;
+        c.alive = true; c.hp = 90; c.ar = 40; c.x = c.dX; c.z = c.dZ; c.y = 0; c.wasA = 1; c.dT = 0; c.lastT = now; c.inv = 0; c.sh = 0;
+        this.all({ t: 'rev', id: c.id, x: +c.x.toFixed(2), z: +c.z.toFixed(2), hp: 90, ar: 40 }); this.sendAb(c); this.sendRoster();
+      }
+      return true;
+    }
+    return false;
+  }
+  heroTick(now) {
+    const rd = this.sc[0] + this.sc[1];
+    for (const p of this.players.values()) {
+      if (p.in && !p.alive && p.wasA) { p.wasA = 0; p.dT = now; p.dX = p.x; p.dZ = p.z; p.dRd = rd; }
+      if (p.alive) p.wasA = 1;
+      if (p.preyBy && (now > (p.prU || 0) || !p.alive)) {
+        if (!p.alive) for (const q of this.players.values()) if (q.id === p.preyBy || (q.in && q.team !== p.team && (q.h | 0) !== 4)) { q.uc = Math.min(100, (q.uc || 0) + 25); this.sendAb(q); }
+        p.preyBy = 0;
+      }
+      if (p.bzAt && now >= p.bzAt) {
+        p.bzAt = 0;
+        if (p.alive) for (const v of this.players.values()) if (v.in && v.alive && v.team !== p.team && Math.hypot(v.x - p.x, v.z - p.z) < 3.2) { v.slowU = now + 1000; this.send(v, { t: 'slow', d: 1, f: .5 }); if (!this.bombDmg(p, v, 40, now)) return; }
+      }
+    }
+    this.ag = (this.ag || []).filter(a => { if (now < a.until) return true; if (a.until) this.all({ t: 'agx', id: a.id }); else this.all({ t: 'agx', id: a.id }); return false; });
+    this.mn = (this.mn || []).filter(o => {
+      if (now >= o.until) { if (o.until) for (const q of this.players.values()) if (q.in && q.team === o.team) this.send(q, { t: 'minex', id: o.id, q: 1 }); return false; }
+      if (now < o.arm) return true;
+      for (const v of this.players.values()) {
+        if (!v.in || !v.alive || v.team === o.team || v.y > 1.6) continue;
+        if (Math.hypot(v.x - o.x, v.z - o.z) > 1.5) continue;
+        this.all({ t: 'minex', id: o.id, x: o.x, z: o.z, b: 1 });
+        v.slowU = now + 1500; this.send(v, { t: 'slow', d: 1.5, f: .15 });
+        for (const q of this.players.values()) if (q.in && q.team === o.team) this.send(q, { t: 'mark', ids: [v.id], d: 3 });
+        const ow = this.players.get(o.own); this.bombDmg(ow || null, v, 15, now);
+        return false;
+      }
+      return true;
+    });
+    if (this.sk && this.sk.length) {
+      const keep = [];
+      for (const b of this.sk) {
+        if (now < b.at) { keep.push(b); continue; }
+        const o = this.players.get(b.own); this.all({ t: 'strikex', x: b.x, z: b.z, r: b.r });
+        for (const v of [...this.players.values()]) {
+          if (!v.in || !v.alive || v.team === b.team) continue;
+          const d = Math.hypot(v.x - b.x, v.z - b.z); if (d > b.r || v.y > 3) continue;
+          if (!this.bombDmg(o || null, v, Math.round(100 - 55 * d / b.r), now)) return;
+        }
+      }
+      this.sk = keep;
+    }
+  }
   abTick(dt) {
     const now = Date.now(); this.abT = (this.abT || 0) + dt;
+    this.heroTick(now);
     for (const p of this.players.values()) {
       if (p.rbM && p.alive && now > (p.rbU || 0)) { p.rbM = 0; p.w = p.w0 || 'm4'; this.all({ t: 'fx', id: p.id, k: 'rbx' }); this.sendAb(p); }
       if (p.rbM && !p.alive) { p.rbM = 0; p.w = p.w0 || 'm4'; this.all({ t: 'fx', id: p.id, k: 'rbx' }); this.sendAb(p); }
       if (!p.in || !p.alive) continue;
-      p.uc = Math.min(100, (p.uc || 0) + (p.rbM ? 0 : (p.h | 0) === 4 ? 100 / 100 : 1.0) * dt);
+      p.uc = Math.min(100, (p.uc || 0) + (p.rbM ? 0 : (p.h | 0) === 4 ? 100 / 70 : ((p.h | 0) === 8 || (p.h | 0) === 9) ? 100 / 60 : 1.0) * dt);
       if (p.sh > 0 && now > p.shU) { p.sh = 0; this.all({ t: 'fx', id: p.id, k: 'shx' }); }
       if (p.inv && now > p.inv) { p.inv = 0; this.all({ t: 'fx', id: p.id, k: 'invx' }); }
       if (p.fort && now > p.fort) { p.fort = 0; this.all({ t: 'fx', id: p.id, k: 'fortx' }); }
@@ -910,6 +1044,16 @@ class Room {
     }
     if (this.abT >= 1) { this.abT = 0; for (const p of this.players.values()) if (p.in && p.alive) this.sendAb(p); }
   }
+  achEnd(wt) {
+    const L = this.list().filter(p => p.in || p.k || p.d), S = p => p.k * 3 + (p.as | 0) * 1.5 + (p.dm || 0) / 100 - p.d * .5;
+    let best = null; for (const p of L) if (!best || S(p) > S(best)) best = p;
+    for (const p of L) {
+      const a = p.acct; if (!a) continue;
+      acAdd(a, 'mp'); if (p.team === wt) acAdd(a, 'mw'); if (best && p.id === best.id) acAdd(a, 'mv'); acAdd(a, 'as', p.as | 0);
+      const nw = achCheck(a); if (nw.length) this.send(p, { t: 'achnew', l: nw.map(x => ({ id: x.id, n: x.n, t: x.t, f: x.f })) });
+    }
+    save();
+  }
   check() {
     if (this.phase !== 'live') return;
     const a = [0, 0], t = [0, 0];
@@ -926,7 +1070,8 @@ class Room {
       this.phase = 'over'; { const wt = this.sc[0] >= WINS ? 0 : 1; misAll(this, q => { mis(q, 'mp'); if (q.team === wt) mis(q, 'mw'); }); }
       if (this.ranked && !this.closed) { this.closed = true; applyRanked(this, this.sc[0] >= WINS ? 0 : 1); }
       const wt = this.sc[0] >= WINS ? 0 : 1;
-      this.all({ t: 'mend', w: wt, sc: this.sc, ranked: !!this.ranked, players: this.list().filter(p => p.in || p.k || p.d).map(p => ({ id: p.id, name: p.name, team: p.team, k: p.k | 0, d: p.d | 0, a: p.as | 0, dm: Math.round(p.dm || 0), rk: p.acct ? tierOf(p.acct.pr) : -1, pr: p.acct ? p.acct.pr : 0, prd: this.ranked ? (p.prd | 0) : 0, h: p.h | 0, xg: (() => { const g = p.xpg | 0; p.xpg = 0; return g; })(), av: p.acct ? (p.acct.av || '') : '', bn: p.acct ? (p.acct.bn || '') : '', vf: p.acct && (p.acct.inv || []).includes('a_verificado') ? 1 : 0, bp: p.acct && (p.acct.inv || []).includes('bp1') ? 1 : 0, cv: p.acct ? cvOf(p.acct).filter(c => c.k === 's').slice(0, 1) : [] })) });
+      try { this.achEnd(wt); } catch (e) { console.error('ach', e.message); }
+      this.all({ t: 'mend', w: wt, sc: this.sc, ranked: !!this.ranked, players: this.list().filter(p => p.in || p.k || p.d).map(p => ({ id: p.id, name: p.name, team: p.team, k: p.k | 0, d: p.d | 0, a: p.as | 0, dm: Math.round(p.dm || 0), rk: p.acct ? tierOf(p.acct.pr) : -1, pr: p.acct ? p.acct.pr : 0, prd: this.ranked ? (p.prd | 0) : 0, h: p.h | 0, xg: (() => { const g = p.xpg | 0; p.xpg = 0; return g; })(), av: p.acct ? (p.acct.av || '') : '', bn: p.acct ? (p.acct.bn || '') : '', vf: p.acct && (p.acct.inv || []).includes('a_verificado') ? 1 : 0, bp: p.acct && (p.acct.inv || []).includes('bp1') ? 1 : 0, tt: p.acct ? ttOf(p.acct) : '', fm: p.acct ? fmOf(p.acct) : '', cv: p.acct ? cvOf(p.acct).filter(c => c.k === 's').slice(0, 1) : [] })) });
       this.timer = setTimeout(() => { if (this.ranked) this.all({ t: 'rkclose' }); else this.resetToLobby(); }, this.ranked ? 16000 : OVER_WAIT);
     } else this.timer = setTimeout(() => this.startRound(), BETWEEN);
   }
@@ -985,7 +1130,7 @@ class Room {
         if (o) o.dm = (o.dm || 0) + Math.max(0, Math.min(raw, v.hp));
         v.hp -= amt; this.rec(v, o);
         const out = { t: 'dmg', v: v.id, k: o ? o.id : 0, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: 0, fr: 1 };
-        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; mis(o, 'k'); this.asst(v, o); o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; } }
+        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; mis(o, 'k'); if (o.acct) acAdd(o.acct, 'kl'); this.asst(v, o); o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; } }
         this.all(out);
         if (!v.alive) { this.sendRoster(); this.check(); if (this.phase !== 'live') return; }
       }
@@ -1005,6 +1150,17 @@ class Room {
       }
       case 'begin': { if (p.id === this.host) this.begin(); break; }
       case 'map': { if (p.id === this.host && this.phase === 'lobby' && !this.ranked) { this.map = (m.m === 1 || m.m === 2) ? m.m : 0; this.sendRoster(); } break; }
+      case 'ag': {
+        if (this.phase !== 'live' || !p.in || !p.alive) break;
+        const now = Date.now(), a = (this.ag || []).find(x => x.id === m.id && x.own === p.id && now < x.until), v = this.players.get(m.tid | 0);
+        if (!a || a.ty !== 'drone' || !v || !v.in || !v.alive || v.team === p.team || v.inv) break;
+        const rate = a.ty === 'tur' ? 300 : 220; if (now - a.lf < rate * .8 || now < a.next) break;
+        const ox = a.ty === 'drone' ? p.x : a.x, oz = a.ty === 'drone' ? p.z : a.z;
+        if (Math.hypot(v.x - ox, v.z - oz) > (a.ty === 'tur' ? 20 : 17)) break;
+        a.lf = now; this.all({ t: 'agf', id: a.id, tid: v.id });
+        this.bombDmg(p, v, a.ty === 'tur' ? 7 : 6, now);
+        break;
+      }
       case 'stab': {
         if (this.phase !== 'live' || !p.in || !p.alive || !p.kn) break;
         const now = Date.now(); if (now - (p.lastStab || 0) < 250) break;
@@ -1020,7 +1176,7 @@ class Room {
       }
       case 'ready': {
         if (this.phase !== 'lobby') {
-          p.h = Math.max(0, Math.min(4, m.h | 0)); p.w = WP[m.w] && m.w !== 'knife' && m.w !== 'rambo' && (m.w !== 'gpist' || p.h === 4) ? m.w : 'm4'; p.ready = true; p.rbM = 0; this.sendRoster();
+          p.h = Math.max(0, Math.min(9, m.h | 0)); p.w = WP[m.w] && m.w !== 'knife' && m.w !== 'rambo' && (m.w !== 'gpist' || p.h === 4) ? m.w : 'm4'; p.ready = true; p.rbM = 0; this.sendRoster();
           if (this.phase === 'pick') this.tryStart();
           else this.send(p, { t: 'wait', msg: 'Aguardando a próxima rodada' });
         }
@@ -1087,7 +1243,7 @@ class Room {
         const dist = Math.hypot(v.x - p.x, v.z - p.z);
         if (dist > (knife ? 5 : 140)) { rj('dist'); break; }
         p.lastHit = now;
-        let amt = knife ? wp.dmg : (m.hd ? wp.hd : wp.dmg);
+        let amt = knife ? wp.dmg * (now < (p.furU || 0) ? 2 : 1) : (m.hd ? wp.hd : wp.dmg);
         if (now < v.rollUntil) amt *= .3;
         amt = this.mod(v, amt, now);
         const raw = amt;
@@ -1095,8 +1251,8 @@ class Room {
         p.dm = (p.dm || 0) + Math.max(0, Math.min(raw, v.hp));
         if ((p.h | 0) !== 4) p.uc = Math.min(100, (p.uc || 0) + raw / 2.5);
         v.hp -= amt; this.rec(v, p);
-        const out = { t: 'dmg', v: v.id, k: p.id, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: knife ? 1 : 0 };
-        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; p.k++; mis(p, 'k'); this.asst(v, p); if (m.hd && !knife) mis(p, 'hs'); p.ar = Math.min(100, p.ar + 12); if ((p.h | 0) !== 4) p.uc = Math.min(100, (p.uc || 0) + 15); out.hp = 0; out.kar = p.ar; }
+        const out = { t: 'dmg', v: v.id, k: p.id, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: knife ? 1 : 0, hd: (m.hd && !knife) ? 1 : 0 };
+        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; p.k++; mis(p, 'k'); if (now < (p.furU || 0)) this.heal(p, 30); if (p.acct) { acAdd(p.acct, 'kl'); if (m.hd && !knife) acAdd(p.acct, 'hs'); if (!knife) acAdd(p.acct, 'wk.' + p.w); } this.asst(v, p); if (m.hd && !knife) mis(p, 'hs'); p.ar = Math.min(100, p.ar + 12); if ((p.h | 0) !== 4) p.uc = Math.min(100, (p.uc || 0) + 15); out.hp = 0; out.kar = p.ar; }
         this.all(out);
         if (!v.alive) { this.sendRoster(); this.check(); }
         break;
@@ -1111,8 +1267,10 @@ class Room {
           if (h === 0) { p.dashU = now + 450; this.all({ t: 'fx', id: p.id, k: 'dash' }, p); }
           else if (h === 1) { p.sh = 60; p.shU = now + 6000; this.all({ t: 'fx', id: p.id, k: 'sh', d: 6 }); }
           else if (h === 2) {
-            for (const q of this.players.values()) if (q.in && q.alive && q.team === p.team && Math.hypot(q.x - p.x, q.z - p.z) <= 9) { this.heal(q, 30); this.hlFx(q, 1.6); }
+            for (const q of this.players.values()) if (q.in && q.alive && q.team === p.team && Math.hypot(q.x - p.x, q.z - p.z) <= 9) { this.heal(q, 35); if (q.ar < 100) { q.ar = Math.min(100, q.ar + 15); this.all({ t: 'hp', v: q.id, hp: Math.round(q.hp * 10) / 10, ar: Math.round(q.ar * 10) / 10 }); } this.hlFx(q, 1.6); }
             this.all({ t: 'fx', id: p.id, k: 'heal' });
+          } else if (h >= 5) {
+            if (!this.heroNew(p, 's', m, now)) { p.cdS = 0; this.sendAb(p); break; }
           } else {
             const ids = []; for (const q of this.players.values()) if (q.in && q.alive && q.team !== p.team && Math.hypot(q.x - p.x, q.z - p.z) <= 40) ids.push(q.id);
             for (const q of this.players.values()) if (q.in && q.team === p.team) this.send(q, { t: 'mark', ids, d: 6 });
@@ -1123,16 +1281,17 @@ class Room {
           if ((p.uc || 0) < 99.5) { this.sendAb(p); break; }
           if (h === 4) {
             if (p.rbM) break;
-            p.w0 = p.w; p.w = 'rambo'; p.rbM = 1; p.rbU = now + 30000; this.all({ t: 'fx', id: p.id, k: 'rb', d: 260 });
+            p.w0 = p.w; p.w = 'rambo'; p.rbM = 1; p.rbU = now + 3600000; this.all({ t: 'fx', id: p.id, k: 'rb', d: 260 });
           } else if (h === 3) {
             // RADAR TOTAL: revela todos os inimigos vivos por 10 s e deixa todos lentos por 4,5 s
             const ids = [];
             for (const q of this.players.values()) if (q.in && q.alive && q.team !== p.team) { ids.push(q.id); q.slowU = now + 4500; this.send(q, { t: 'slow', d: 4.5, f: .55 }); }
-            for (const q of this.players.values()) if (q.in && q.team === p.team) this.send(q, { t: 'mark', ids, d: 10 });
+            for (const q of this.players.values()) if (q.in && q.team === p.team) this.send(q, { t: 'mark', ids, d: 7.5 });
             this.all({ t: 'fx', id: p.id, k: 'scan' });
-          } else if (h === 0) { p.inv = now + 4000; this.all({ t: 'fx', id: p.id, k: 'inv', d: 4 }); }
+          } else if (h === 0) { p.inv = now + 5000; this.all({ t: 'fx', id: p.id, k: 'inv', d: 5 }); }
           else if (h === 1) { p.fort = now + 7000; p.regT = 0; this.all({ t: 'fx', id: p.id, k: 'fort', d: 7 }); }
-          else { this.hz = this.hz || []; this.hz.push({ x: p.x, z: p.z, team: p.team, until: now + 8000, next: now + 300 }); this.all({ t: 'fx', id: p.id, k: 'zone', x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: 7, d: 8 }); }
+          else if (h >= 5) { if (!this.heroNew(p, 'u', m, now)) { this.sendAb(p); break; } }
+          else { this.hz = this.hz || []; this.hz.push({ x: p.x, z: p.z, team: p.team, until: now + 8000, next: now + 300 }); for (const q of this.players.values()) if (q.in && q.alive && q.team === p.team && Math.hypot(q.x - p.x, q.z - p.z) <= 7) { this.heal(q, 25); this.hlFx(q, 1.2); } this.all({ t: 'fx', id: p.id, k: 'zone', x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: 7, d: 8 }); }
           p.uc = 0; this.sendAb(p);
         }
         break;
@@ -1163,6 +1322,8 @@ function pfMsg(ws, m) {
     const okId = v => PF_ID.test(v) && (!PF_EX[v] || pfHas(me, v));
     if (typeof m.av === 'string') me.av = okId(m.av) ? m.av : (m.av ? me.av || '' : '');
     if (typeof m.bn === 'string') me.bn = okId(m.bn) ? m.bn : (m.bn ? me.bn || '' : '');
+    if (typeof m.tt === 'string') { if (m.tt === '') me.tt = ''; else { const x = ACH.find(i => i.id === m.tt); if (x && x.t && achDone(me, x)) me.tt = x.id; } }
+    if (typeof m.fm === 'string') { if (m.fm === '') me.fm = ''; else { const x = ACH.find(i => i.id === m.fm); if (x && x.f && achDone(me, x)) me.fm = x.id; } }
     if (typeof m.bio === 'string') me.bio = m.bio.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 25);
     save(); return out({ t: 'pfok', ok: 1 });
   }
@@ -1173,6 +1334,7 @@ function pfMsg(ws, m) {
   const t = tierOf(a.pr), inv = a.inv || [];
   out({ t: 'pf', ok: 1, self: me && me.id === a.id ? 1 : 0, isf: !!(me && (me.fr || []).includes(a.id)), name: a.name, tier: t, tn: TIERS[t][1], pr: a.pr,
     w: a.w, l: a.l, k: a.k, d: a.d, sw: a.sw, sl: a.sl, av: a.av || '', bn: a.bn || '', bio: a.bio || '',
+    tt: ttOf(a), fm: fmOf(a), ttid: a.tt || '', fmid: a.fm || '', ach: achView(a),
     lvl: lvOf(a), vf: inv.includes('a_verificado') ? 1 : 0, bp: inv.includes('bp1') ? 1 : 0, cv: cvOf(a),
     ct: ctOf(a), own: (me && me.id === a.id) ? Object.keys(PF_EX).filter(k => pfHas(a, k)) : [], st: inMatch(a.id) ? 2 : (isOn(a.id) ? 1 : 0), fc: (a.fr || []).length });
 }
