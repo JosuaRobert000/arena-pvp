@@ -764,6 +764,29 @@ let nextId = 1;
 const num = (v, lo, hi, d = 0) => (typeof v === 'number' && isFinite(v)) ? Math.max(lo, Math.min(hi, v)) : d;
 const vec = (a, lim) => Array.isArray(a) && a.length === 3 ? a.map(v => num(v, -lim, lim)) : null;
 
+// ===== filtro de palavrões / ofensas do chat =====
+const BAD_EXACT = new Set(('puta puto putaria putinha caralho carai caraio krl crl poha pqp fdp vsf vtnc tnc kct pnc buceta bct xoxota ppk piroca cacete cu cuzao cuzinho bunda merda bosta foda fodase foder fodido fodida fuder fuk fuck fucking fck shit bitch bastard asshole dick cock pussy cunt whore slut nigger nigga nigg faggot fag retard retarded viado viadinho veado bicha bichona sapatao traveco boiola arrombado arrombada desgracado desgracada otario otaria imbecil babaca trouxa cretino cretina retardado retardada mongol mongoloide vagabundo vagabunda vadia vagaba corno corna cornudo safado safada punheta punheteiro siririca prostituta piranha rapariga escroto escrota nojento nojenta inutil burro burra macaco macaca crioulo negao hitler nazista estuprador estupro').split(' '));
+const BAD_SUB = ['caralho', 'buceta', 'filhodaputa', 'filhadaputa', 'filhodeputa', 'vaitomarnocu', 'tomanocu', 'vtnc', 'vsf', 'arrombad', 'desgracad', 'punheta', 'viadinho', 'vagabund', 'cuzao', 'fodase', 'foda-se', 'merda', 'nigger', 'nigga', 'faggot', 'sematar', 'semata', 'vasematar', 'mateseu', 'estupr', 'filhadeputa', 'putaquepariu', 'puta que pariu', 'pqp', 'fdp'];
+function normTxt(t) {
+  t = String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const L = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', '@': 'a', '$': 's', '!': 'i', '|': 'i', '€': 'e', '¢': 'c', '+': 't' };
+  return t.replace(/[0134578@$!|€¢+]/g, c => L[c]);
+}
+function badWord(raw) {
+  const t = normTxt(raw);
+  const toks = t.split(/[^a-z]+/).filter(Boolean).map(w => w.replace(/(.)\1+/g, '$1'));
+  const toks2 = t.split(/[^a-z]+/).filter(Boolean);
+  for (const w of toks.concat(toks2)) if (BAD_EXACT.has(w)) return true;
+  { let seq = ''; for (const w of t.split(/[^a-z]+/).concat([''])) { if (w.length === 1) seq += w; else { if (seq.length >= 3) { const j = seq.replace(/(.)\1+/g, '$1'); if (BAD_EXACT.has(j) || BAD_SUB.some(b => j.includes(b))) return true; } seq = ''; } } }
+  // letras separadas: "p u t a", "p.u.t.a"
+  const runs = t.replace(/[^a-z ]+/g, '').match(/(?:^| )(?:[a-z] ){2,}[a-z](?= |$)/g);
+  if (runs) for (const r of runs) { const j = r.replace(/ /g, '').replace(/(.)\1+/g, '$1'); if (BAD_EXACT.has(j) || BAD_SUB.some(b => j.includes(b))) return true; }
+  const sq = t.replace(/[^a-z]/g, ''), sq1 = sq.replace(/(.)\1+/g, '$1');
+  for (const b of BAD_SUB) { const bb = b.replace(/[^a-z]/g, ''); if (sq.includes(bb) || sq1.includes(bb.replace(/(.)\1+/g, '$1'))) return true; }
+  // "puta" / "puto" so como palavra isolada (evita "computador"), tambem com letras repetidas ja tratadas acima
+  return false;
+}
+
 class Room {
   constructor(code) {
     this.code = code; this.players = new Map(); this.phase = 'lobby'; this.host = null;
@@ -962,7 +985,7 @@ class Room {
       }
       if (p.bzAt && now >= p.bzAt) {
         p.bzAt = 0;
-        if (p.alive) for (const v of this.players.values()) if (v.in && v.alive && v.team !== p.team && Math.hypot(v.x - p.x, v.z - p.z) < 3.2) { v.slowU = now + 1000; this.send(v, { t: 'slow', d: 1, f: .5, s: 'bz' }); if (!this.bombDmg(p, v, 40, now)) return; }
+        if (p.alive) for (const v of this.players.values()) if (v.in && v.alive && v.team !== p.team && Math.hypot(v.x - p.x, v.z - p.z) < 3.2) { v.slowU = now + 1000; this.send(v, { t: 'slow', d: 1, f: .5, s: 'bz' }); if (!this.bombDmg(p, v, 55, now)) return; }
       }
     }
     this.ag = (this.ag || []).filter(a => { if (now < a.until) return true; if (a.until) this.all({ t: 'agx', id: a.id }); else this.all({ t: 'agx', id: a.id }); return false; });
@@ -1297,6 +1320,22 @@ class Room {
           else { this.hz = this.hz || []; this.hz.push({ x: p.x, z: p.z, team: p.team, until: now + 8000, next: now + 300 }); for (const q of this.players.values()) if (q.in && q.alive && q.team === p.team && Math.hypot(q.x - p.x, q.z - p.z) <= 7) { this.heal(q, 25); this.hlFx(q, 1.2); } this.all({ t: 'fx', id: p.id, k: 'zone', x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: 7, d: 8 }); }
           p.uc = 0; this.sendAb(p);
         }
+        break;
+      }
+      case 'chat': {
+        const now = Date.now();
+        if (now < (p.chMute || 0)) { this.send(p, { t: 'chatx', r: 'mudo', s: Math.ceil((p.chMute - now) / 1000) }); break; }
+        let tx = String(m.x == null ? '' : m.x).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, (this.phase === 'live' || this.phase === 'between') ? 18 : 25).trim();
+        if (!tx) break;
+        if (now - (p.chLast || 0) < 1200) { this.send(p, { t: 'chatx', r: 'rapido' }); break; }
+        if (badWord(tx)) {
+          p.chStr = (p.chStr || []).filter(t => now - t < 60000); p.chStr.push(now);
+          if (p.chStr.length >= 3) { p.chMute = now + 30000; p.chStr = []; this.send(p, { t: 'chatx', r: 'mudo', s: 30 }); }
+          else this.send(p, { t: 'chatx', r: 'ofensa' });
+          break;
+        }
+        p.chLast = now;
+        this.all({ t: 'chat', id: p.id, n: p.name, tm: p.team, x: tx });
         break;
       }
       case 'ping': this.send(p, { t: 'pong', ts: m.ts }); break;
