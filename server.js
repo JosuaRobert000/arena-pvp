@@ -740,7 +740,7 @@ const vec = (a, lim) => Array.isArray(a) && a.length === 3 ? a.map(v => num(v, -
 class Room {
   constructor(code) {
     this.code = code; this.players = new Map(); this.phase = 'lobby'; this.host = null;
-    this.dr = DRUMS.map(d => d.slice()); this.sc = [0, 0]; this.tm = ROUND_TIME; this.rn = 0; this.timer = null; this.startT = null; this.pickT = null;
+    this.dr = DRUMS.map(d => d.slice()); this.map = 0; this.sc = [0, 0]; this.tm = ROUND_TIME; this.rn = 0; this.timer = null; this.startT = null; this.pickT = null;
   }
   send(p, o) { if (p.ws.readyState === 1) p.ws.send(JSON.stringify(o)); }
   all(o, except) { const s = JSON.stringify(o), sn = o.t === 'snap'; for (const p of this.players.values()) if (p !== except && p.ws.readyState === 1) { if (sn && p.ws.bufferedAmount > 65536) continue; p.ws.send(s); } }
@@ -753,7 +753,7 @@ class Room {
       return { id: p.id, name: hd ? '?' : p.name, team: p.team, w: p.w, h: p.h | 0, ready: p.ready, k: p.k, d: p.d, c: hd ? cosOf(null) : cosOf(p.acct), rk: hd ? 8 : rk, hid: hd ? 1 : 0 };
     });
   }
-  sendRoster() { this.all({ t: 'roster', players: this.roster(), host: this.host, phase: this.phase }); }
+  sendRoster() { this.all({ t: 'roster', players: this.roster(), host: this.host, phase: this.phase, map: this.map | 0 }); }
   join(ws, name, acct) {
     const pl = this.list();
     if (pl.length >= MAX_PER_TEAM * 2) return null;
@@ -767,7 +767,7 @@ class Room {
     this.players.set(p.id, p);
     if (this.ranked && acct) { this.arrived.add(acct.id); if (this.arrived.size >= this.exp.size) setTimeout(() => this.begin(), 1500); }
     if (!this.host) this.host = p.id;
-    this.send(p, { t: 'welcome', sv: 174, id: p.id, team, code: this.code, phase: this.phase, host: this.host, ranked: !!this.ranked, players: this.roster() });
+    this.send(p, { t: 'welcome', sv: 174, id: p.id, team, code: this.code, phase: this.phase, host: this.host, ranked: !!this.ranked, map: this.map | 0, players: this.roster() });
     this.sendRoster();
     if (this.zst && this.zrev) this.send(p, { t: 'zn', zs: this.zst.slice(0, this.zrev).map(q => [q.x, q.z, q.r]) });
     if (this.dr.some((d, i) => d[0] !== DRUMS[i][0] || d[1] !== DRUMS[i][1])) this.send(p, { t: 'drums', d: this.dr });
@@ -806,6 +806,7 @@ class Room {
     clearTimeout(this.pickT); this.pickT = null;
     const rd = this.list().filter(p => p.ready), c = [0, 0]; rd.forEach(p => c[p.team]++);
     if (!c[0] || !c[1]) { this.resetToLobby('Aguardando adversários'); return; }
+    if (this.ranked) this.map = Math.floor(Math.random() * 3); // ranqueada: mapa aleatório a cada partida
     this.sc = [0, 0]; this.rn = 0; this.rev = true; this.rbReset();
     this.list().forEach(p => { p.k = 0; p.d = 0; p.dm = 0; p.as = 0; });
     this.all({ t: 'start', players: this.roster() });
@@ -813,7 +814,7 @@ class Room {
   }
   rbReset() { for (const p of this.players.values()) if (p.rbM) { p.rbM = 0; p.w = p.w0 || 'm4'; this.all({ t: 'fx', id: p.id, k: 'rbx' }); } }
   startRound() {
-    this.dr = DRUMS.map(d => d.slice());
+    this.dr = this.map >= 1 ? [] : DRUMS.map(d => d.slice());
     this.rn++; this.phase = 'live'; this.tm = ROUND_TIME;
     const sp = {};
     for (const p of this.players.values()) {
@@ -821,7 +822,7 @@ class Room {
       if (!p.in) continue;
       p.alive = true; p.hp = 160; p.ar = (p.h | 0) === 1 ? 100 : 80; p.kn = 0; p.lastT = Date.now();
       if (p.rbM) { p.rbM = 0; p.w = p.w0 || 'm4'; } p.sh = 0; p.shU = 0; p.fort = 0; p.inv = 0; p.cdS = 0; p.uc = (p.h | 0) === 4 ? 0 : 30; p.dashU = 0; p.regT = 0;
-      p.x = p.team ? 51 : -51; p.z = -16 + p.slot * 8; p.y = 0; p.yw = p.team ? -Math.PI / 2 : Math.PI / 2; p.pt = .1;
+      { const sx = this.map === 1 ? 37 : this.map === 2 ? 40 : 51; p.x = p.team ? sx : -sx; } p.z = -16 + p.slot * 8; p.y = 0; p.yw = p.team ? -Math.PI / 2 : Math.PI / 2; p.pt = .1;
       sp[p.id] = { x: p.x, z: p.z, yw: p.yw };
     }
     // molotov: 1 por equipe, sorteada entre os jogadores da rodada
@@ -832,7 +833,7 @@ class Room {
       const c = [...this.players.values()].filter(q => q.in && q.team === t);
       if (c.length) { const w = c[Math.floor(Math.random() * c.length)]; w.mol = 1; mo.push(w.id); }
     }
-    this.all({ t: 'round', n: this.rn, sc: this.sc, tm: this.tm, sp, mo, zn: { zs: [], r0: ZN_R0, r1: ZN_R1, st: ZN_STEP, du: ZN_DUR, n: ZN_N, dps: ZN_DPS, rt: ROUND_TIME } });
+    this.all({ t: 'round', n: this.rn, map: this.map | 0, sc: this.sc, tm: this.tm, sp, mo, zn: { zs: [], r0: ZN_R0, r1: ZN_R1, st: ZN_STEP, du: ZN_DUR, n: ZN_N, dps: ZN_DPS, rt: ROUND_TIME } });
     this.sendRoster();
     for (const p of this.players.values()) if (p.in) { this.sendAb(p); if ((p.h | 0) === 4 && p.w === 'gpist') this.all({ t: 'fx', id: p.id, k: 'gf', d: 3600 }); }
   }
@@ -922,7 +923,7 @@ class Room {
       this.phase = 'over'; { const wt = this.sc[0] >= WINS ? 0 : 1; misAll(this, q => { mis(q, 'mp'); if (q.team === wt) mis(q, 'mw'); }); }
       if (this.ranked && !this.closed) { this.closed = true; applyRanked(this, this.sc[0] >= WINS ? 0 : 1); }
       const wt = this.sc[0] >= WINS ? 0 : 1;
-      this.all({ t: 'mend', w: wt, sc: this.sc, ranked: !!this.ranked, players: this.list().filter(p => p.in || p.k || p.d).map(p => ({ id: p.id, name: p.name, team: p.team, k: p.k | 0, d: p.d | 0, a: p.as | 0, dm: Math.round(p.dm || 0), rk: p.acct ? tierOf(p.acct.pr) : -1, pr: p.acct ? p.acct.pr : 0, prd: this.ranked ? (p.prd | 0) : 0, h: p.h | 0, xg: (() => { const g = p.xpg | 0; p.xpg = 0; return g; })(), av: p.acct ? (p.acct.av || '') : '', bn: p.acct ? (p.acct.bn || '') : '', vf: p.acct && (p.acct.inv || []).includes('a_verificado') ? 1 : 0, bp: p.acct && (p.acct.inv || []).includes('bp1') ? 1 : 0 })) });
+      this.all({ t: 'mend', w: wt, sc: this.sc, ranked: !!this.ranked, players: this.list().filter(p => p.in || p.k || p.d).map(p => ({ id: p.id, name: p.name, team: p.team, k: p.k | 0, d: p.d | 0, a: p.as | 0, dm: Math.round(p.dm || 0), rk: p.acct ? tierOf(p.acct.pr) : -1, pr: p.acct ? p.acct.pr : 0, prd: this.ranked ? (p.prd | 0) : 0, h: p.h | 0, xg: (() => { const g = p.xpg | 0; p.xpg = 0; return g; })(), av: p.acct ? (p.acct.av || '') : '', bn: p.acct ? (p.acct.bn || '') : '', vf: p.acct && (p.acct.inv || []).includes('a_verificado') ? 1 : 0, bp: p.acct && (p.acct.inv || []).includes('bp1') ? 1 : 0, cv: p.acct ? cvOf(p.acct).filter(c => c.k === 's').slice(0, 1) : [] })) });
       this.timer = setTimeout(() => { if (this.ranked) this.all({ t: 'rkclose' }); else this.resetToLobby(); }, this.ranked ? 16000 : OVER_WAIT);
     } else this.timer = setTimeout(() => this.startRound(), BETWEEN);
   }
@@ -1000,6 +1001,7 @@ class Room {
         break;
       }
       case 'begin': { if (p.id === this.host) this.begin(); break; }
+      case 'map': { if (p.id === this.host && this.phase === 'lobby' && !this.ranked) { this.map = (m.m === 1 || m.m === 2) ? m.m : 0; this.sendRoster(); } break; }
       case 'stab': {
         if (this.phase !== 'live' || !p.in || !p.alive || !p.kn) break;
         const now = Date.now(); if (now - (p.lastStab || 0) < 250) break;
