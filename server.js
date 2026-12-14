@@ -346,7 +346,6 @@ const CAT = [
   ['a_coroa_gira', 'a', 'Coroa Giratória', 250, 'Coroa dourada com joias que gira sobre a cabeça', 'RARO'],
   ['a_espada', 'a', 'Espada nas Costas', 950, 'Espada de aço embainhada nas costas do seu soldado, com guarda e cabo dourados', 'LENDÁRIO', 'bolsa'],
   ['a_aguia', 'a', 'Águia no Ombro', 950, 'Uma águia que bate as asas e plaina ao lado do seu ombro o tempo todo', 'LENDÁRIO', 'efx'],
-  ['a_pe_fogo', 'a', 'Pegadas de Fogo', 1700, 'Cada passo deixa uma pegada em chamas no chão, que some em poucos segundos', 'LENDÁRIO', 'pe'],
   ['a_colete', 'a', 'Colete Tático', 950, 'Colete verde-oliva com bolsos de munição e alças reforçadas', 'LENDÁRIO', 'col'],
   ['a_balas', 'a', 'Cinturão de Balas', 950, 'Cinturão de couro cheio de balas douradas na cintura', 'LENDÁRIO', 'cin'],
   ['a_pf_av_verificado', 'a', 'Avatar Verificado', 1000, 'Exclusivo: avatar dourado "Verificado" para o seu perfil (escolha em PERFIL → EDITAR)', 'LENDÁRIO'],
@@ -483,7 +482,7 @@ const BOXES = [
   { id: 'l', n: 'CAIXA LENDÁRIA', p: 450, pm: 1, t: { 'COMUM': 0, 'RARO': .50, 'ÉPICO': .36, 'LENDÁRIO': .14 } },
 ];
 // itens exclusivos das caixas: [id, tipo, nome, raridade, cor]
-const LA_IDS = ['a_foguete', 'a_espada', 'a_aguia', 'a_pe_fogo', 'a_colete', 'a_balas'];
+const LA_IDS = ['a_foguete', 'a_espada', 'a_aguia', 'a_colete', 'a_balas'];
 const BX = [
   ['w_camo', 'w', 'Camuflado Floresta', 'COMUM', '#4f7a2e'],
   ['w_carvao', 'w', 'Carbono Negro', 'COMUM', '#2b2f36'],
@@ -518,12 +517,22 @@ const ACCN = [
   ['a_morcegos', 'Morcegos em Volta', 'RARO', '#7a2bd0', 'efx'],
   ['a_ombreiras', 'Ombreiras de Armadura', 'ÉPICO', '#aab4c4', 'omb'],
   ['a_nuvem', 'Nuvem de Tempestade', 'ÉPICO', '#5a6a8a', 'cab'],
-  ['a_pe_gelo', 'Pegadas de Gelo', 'ÉPICO', '#7fd8ff', 'pe'],
 ].map(x => ({ id: x[0], k: 'a', n: x[1], p: 0, d: 'Acessório', r: x[2], g: x[4], col: x[3], tmp: false, nw: 1 }));
 ACCN.forEach(c => CATBY.set(c.id, c));
 LVI.forEach(c => CATBY.set(c.id, c));
 const dayKey = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 function purge(a) {
+  if (a) { // pegadas de fogo/gelo foram removidas do jogo: quem tinha (permanente) recebe 100 moedas por item
+    let ch = 0;
+    for (const id of ['a_pe_fogo', 'a_pe_gelo']) {
+      const has = (a.inv || []).includes(id), tmp = a.tmp && a.tmp[id];
+      if (has && !tmp) { a.coins = (a.coins | 0) + 100; ch = 1; }
+      if (has) { a.inv = a.inv.filter(i => i !== id); ch = 1; }
+      if (tmp) { delete a.tmp[id]; ch = 1; }
+      if (a.eq) for (const k of Object.keys(a.eq)) { const l = eqList(a, k); if (l.includes(id)) { a.eq[k] = l.filter(i => i !== id); ch = 1; } }
+    }
+    if (ch) save();
+  }
   if (a) { a.inv = a.inv || []; for (const c of KNF) if (!a.inv.includes(c.id)) { a.inv.push(c.id); if (c.id === 'w_kn_0') { a.eq = a.eq || {}; const l = eqList(a, 'w'); if (!l.some(i => (CATBY.get(i) || {}).g === 'knife')) { l.push(c.id); a.eq.w = l; } } } }
   if (process.env.ACC_TEST === '1' && a) { a.inv = a.inv || []; for (const c of ACCN.concat(CAT.filter(q => q.nw))) if (!a.inv.includes(c.id)) a.inv.push(c.id); }
   if (!a || !a.tmp) return;
@@ -729,7 +738,7 @@ BPI.forEach(c => { CATBY.set(c.id, c); BXBY.set(c.id, c); });
 CATBY.set(BP_ID, { id: BP_ID, k: 'p', n: BP_NAME, p: BP_PRICE, d: 'Passe de Batalha', r: 'LENDÁRIO', g: '' });
 const BP_LVP = 150;
 [1, 3, 5, 10].forEach(n => CATBY.set('bpl' + n, { id: 'bpl' + n, k: 'p', n: 'Passe: +' + n + (n > 1 ? ' níveis' : ' nível'), p: BP_LVP * n, d: 'Pular níveis', r: 'LENDÁRIO', g: '' }));
-const BP_IT = { 2: 'w_bp_cromo', 4: 'a_bp_anel', 6: 'w_bp_galaxia', 9: 'w_bp_fogo', 10: 's_bp_fantasma', 13: 'a_bp_espinhos', 18: 'w_bp_esmeralda', 22: 'w_bp_obsidiana', 30: 's_bp_imperador', 31: 'a_pe_gelo', 32: 'a_ombreiras' };
+const BP_IT = { 2: 'w_bp_cromo', 4: 'a_bp_anel', 6: 'w_bp_galaxia', 9: 'w_bp_fogo', 10: 's_bp_fantasma', 13: 'a_bp_espinhos', 18: 'w_bp_esmeralda', 22: 'w_bp_obsidiana', 30: 's_bp_imperador', 31: 'a_machado', 32: 'a_ombreiras' };
 const BPR = [];
 for (let l = 1; l <= BP_LV; l++) {
   const it = BP_IT[l] ? (BXBY.get(BP_IT[l]) || CATBY.get(BP_IT[l])) : null;
