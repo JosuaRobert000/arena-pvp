@@ -1125,10 +1125,11 @@ class Room {
             if (p.rbM) break;
             p.w0 = p.w; p.w = 'rambo'; p.rbM = 1; p.rbU = now + 30000; this.all({ t: 'fx', id: p.id, k: 'rb', d: 260 });
           } else if (h === 3) {
-            const x = Number(m.x), z = Number(m.z);
-            if (!isFinite(x) || !isFinite(z) || Math.abs(x) > 56 || Math.abs(z) > 34 || Math.hypot(x - p.x, z - p.z) > 90) break;
-            this.bm = this.bm || []; this.bm.push({ x, z, o: p.id, team: p.team, at: now + 1400 });
-            this.all({ t: 'fx', id: p.id, k: 'bomb', x: +x.toFixed(2), z: +z.toFixed(2), d: 1.4 });
+            // RADAR TOTAL: revela todos os inimigos vivos por 10 s e deixa todos lentos por 4,5 s
+            const ids = [];
+            for (const q of this.players.values()) if (q.in && q.alive && q.team !== p.team) { ids.push(q.id); q.slowU = now + 4500; this.send(q, { t: 'slow', d: 4.5, f: .55 }); }
+            for (const q of this.players.values()) if (q.in && q.team === p.team) this.send(q, { t: 'mark', ids, d: 10 });
+            this.all({ t: 'fx', id: p.id, k: 'scan' });
           } else if (h === 0) { p.inv = now + 4000; this.all({ t: 'fx', id: p.id, k: 'inv', d: 4 }); }
           else if (h === 1) { p.fort = now + 7000; p.regT = 0; this.all({ t: 'fx', id: p.id, k: 'fort', d: 7 }); }
           else { this.hz = this.hz || []; this.hz.push({ x: p.x, z: p.z, team: p.team, until: now + 8000, next: now + 300 }); this.all({ t: 'fx', id: p.id, k: 'zone', x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: 7, d: 8 }); }
