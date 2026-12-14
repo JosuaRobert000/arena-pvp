@@ -621,11 +621,11 @@ function openBox(a, bid) {
 /* ===== recompensas de nível da conta (2 a 100): moedas todo nível + itens em marcos ===== */
 const LVSP = {
   10: { i: 'a_aureola', d: 3 }, 15: { i: 'a_pf_bn_soldado' }, 20: { i: 'a_chifres', d: 7 }, 25: { i: 'a_cartola', d: 3 },
-  30: { i: ['w_sangue', 'a_nuvem'], c: 100 }, 35: { i: 'a_orbitas', d: 3 }, 40: { i: ['a_aureola', 'a_foguete'], c: 50 }, 50: { i: ['a_pf_bn_arena', 'a_pf_av_alvo'], c: 400 },
-  55: { i: 'a_chifres' }, 60: { i: 'w_ouro', c: 150 }, 65: { i: 'a_cartola' }, 70: { i: 'a_orbitas', c: 50 }, 80: { c: 100 },
-  90: { i: 'w_roxo', c: 200 }, 100: { i: ['a_pf_bn_nv100', 'a_pf_av_nv100'], c: 100 },
+  30: { i: ['w_sangue', 'a_nuvem'], c: 150 }, 35: { i: 'a_orbitas', d: 3 }, 40: { i: ['a_aureola', 'a_foguete', 's_astro'], c: 100 }, 50: { i: ['a_pf_bn_arena', 'a_pf_av_alvo'], c: 450 },
+  55: { i: 'a_chifres' }, 60: { i: 'w_ouro', c: 450 }, 65: { i: 'a_cartola' }, 70: { i: 'a_orbitas', c: 450 }, 80: { c: 450 },
+  90: { i: 'w_roxo', c: 450 }, 100: { i: ['a_pf_bn_nv100', 'a_pf_av_nv100'], c: 450 },
 };
-function lvrOf(l) { const sp = LVSP[l] || {}; return { l, is: [].concat(sp.i || []), c: sp.c !== undefined ? sp.c : (l % 10 === 0 ? 50 : l % 5 === 0 ? 20 : 5), d: sp.d | 0 }; }
+function lvrOf(l) { const sp = LVSP[l] || {}; return { l, is: [].concat(sp.i || []), c: sp.c !== undefined ? sp.c : (l % 10 === 0 ? 100 : l % 5 === 0 ? 40 : 10), d: sp.d | 0 }; }
 function lvrRows() { const r = []; for (let l = 2; l <= 100; l++) { const x = lvrOf(l); x.its = x.is.map(id => CATBY.get(id)).filter(Boolean).map(it => ({ id: it.id, k: it.k, n: it.n, r: it.r, col: it.col })); r.push(x); } return r; }
 function lvrClaim(a, l) {
   a.lrc = a.lrc || {}; if (l < 2 || l > 100 || a.lrc[l] || l > lvOf(a).lv) return false;
