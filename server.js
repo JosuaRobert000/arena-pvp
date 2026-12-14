@@ -1071,13 +1071,18 @@ class Room {
         break;
       }
       case 'hit': {
-        if (this.phase !== 'live' || !p.in || !p.alive) break;
+        if (this.phase !== 'live' || !p.in || !p.alive) { if (Date.now() - (p.lastRj || 0) > 700) { p.lastRj = Date.now(); this.send(p, { t: 'hx', v: m.tid | 0, r: this.phase !== 'live' ? 'fase' : !p.in ? 'eu-fora' : 'eu-morto' }); } break; }
         const v = this.players.get(m.tid);
-        if (!v || !v.in || !v.alive || v.team === p.team) break;
+        const rj = r => { if (now0 - (p.lastRj || 0) > 700) { p.lastRj = now0; this.send(p, { t: 'hx', v: m.tid | 0, r }); } };
+        const now0 = Date.now();
+        if (!v) { rj('sem'); break; }
+        if (!v.in) { rj('fora'); break; }
+        if (!v.alive) { rj('morto'); break; }
+        if (v.team === p.team) { rj('time'); break; }
         const knife = m.kn && p.kn, wp = knife ? WP.knife : WP[p.w], now = Date.now();
-        if (now - p.lastHit < wp.rate * 600) break;
+        if (now - p.lastHit < wp.rate * 250) { rj('cad'); break; }
         const dist = Math.hypot(v.x - p.x, v.z - p.z);
-        if (dist > (knife ? 5 : 140)) break;
+        if (dist > (knife ? 5 : 140)) { rj('dist'); break; }
         p.lastHit = now;
         let amt = knife ? wp.dmg : (m.hd ? wp.hd : wp.dmg);
         if (now < v.rollUntil) amt *= .3;
