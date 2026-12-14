@@ -344,12 +344,18 @@ const CAT = [
   ['a_bolsa_rus', 'a', 'Bolsa da Rússia', 250, 'Mochila branca, azul e vermelha com a bandeira da Rússia', 'RARO', 'bolsa'],
   ['a_bolsa_jap', 'a', 'Bolsa do Japão', 250, 'Mochila branca com sol vermelho com a bandeira do Japão', 'RARO', 'bolsa'],
   ['a_coroa_gira', 'a', 'Coroa Giratória', 250, 'Coroa dourada com joias que gira sobre a cabeça', 'RARO'],
+  ['a_espada', 'a', 'Espada nas Costas', 950, 'Espada de aço embainhada nas costas do seu soldado, com guarda e cabo dourados', 'LENDÁRIO', 'bolsa'],
+  ['a_aguia', 'a', 'Águia no Ombro', 950, 'Uma águia que bate as asas e plaina ao lado do seu ombro o tempo todo', 'LENDÁRIO', 'efx'],
+  ['a_pe_fogo', 'a', 'Pegadas de Fogo', 1700, 'Cada passo deixa uma pegada em chamas no chão, que some em poucos segundos', 'LENDÁRIO', 'pe'],
+  ['a_colete', 'a', 'Colete Tático', 950, 'Colete verde-oliva com bolsos de munição e alças reforçadas', 'LENDÁRIO', 'col'],
+  ['a_balas', 'a', 'Cinturão de Balas', 950, 'Cinturão de couro cheio de balas douradas na cintura', 'LENDÁRIO', 'cin'],
   ['a_pf_av_verificado', 'a', 'Avatar Verificado', 1000, 'Exclusivo: avatar dourado "Verificado" para o seu perfil (escolha em PERFIL → EDITAR)', 'LENDÁRIO'],
   ['a_pf_bn_verificado', 'a', 'Banner Verificado', 1000, 'Exclusivo: banner dourado "Verificado" para o seu perfil (escolha em PERFIL → EDITAR)', 'LENDÁRIO'],
   ['a_pf_verificado', 'a', 'Avatar + Banner Verificado', 1000, 'Exclusivo: avatar e banner dourados "Verificado" para o seu perfil (escolha em PERFIL → EDITAR)', 'LENDÁRIO'],
   ['a_verificado', 'a', 'Selo de Verificado', 1000, 'Selo dourado animado de verificado ao lado do seu nome no perfil e nas partidas', 'LENDÁRIO'],
   ['nick1', 'n', 'Troca de Nick', 3000, 'Mude o nome da sua conta. Vale 1 troca: depois de pago, digite o novo nome aqui na loja', 'ÉPICO'],
 ].map(x => ({ id: x[0], k: x[1], n: x[2], p: x[3], d: x[4], r: x[5], g: x[6] || '' }));
+CAT.forEach(c => { if (/^a_(espada|aguia|pe_fogo|colete|balas)$/.test(c.id)) c.nw = 1; });
 const CATBY = new Map(CAT.map(c => [c.id, c]));
 DB.orders = DB.orders || []; DB.nextOrd = DB.nextOrd || 1;
 const tlv = (i, v) => i + String(v.length).padStart(2, '0') + v;
@@ -451,8 +457,9 @@ const MIS_BONUS = 60;
 const BOXES = [
   { id: 'c', n: 'CAIXA COMUM', p: 100, pm: .03, t: { 'COMUM': .60, 'RARO': .30, 'ÉPICO': .09, 'LENDÁRIO': .01 } },
   { id: 'e', n: 'CAIXA ÉPICA', p: 300, pm: 1, t: { 'COMUM': .20, 'RARO': .40, 'ÉPICO': .34, 'LENDÁRIO': .06 } },
-  { id: 'x', n: 'CAIXA EXCLUSIVA', p: 600, pm: 1, ex: 0.005, t: { 'COMUM': .15, 'RARO': .35, 'ÉPICO': .39, 'LENDÁRIO': .11 } },
-  { id: 'l', n: 'CAIXA LENDÁRIA', p: 800, pm: 1, t: { 'COMUM': 0, 'RARO': .08, 'ÉPICO': .62, 'LENDÁRIO': .30 } },
+  { id: 'x', n: 'CAIXA EXCLUSIVA', p: 650, pm: 1, ex: 0.005, t: { 'COMUM': .15, 'RARO': .35, 'ÉPICO': .39, 'LENDÁRIO': .11 } },
+  { id: 'a', n: 'CAIXA ACC MAGNÍFICOS', p: 250, pm: 1, ap: .15, cr: [0, 100], ai: ['a_capacete', 'a_fones', 'a_bruxa', 'a_machado', 'a_aura', 'a_morcegos'], t: {} },
+  { id: 'l', n: 'CAIXA LENDÁRIA', p: 450, pm: 1, t: { 'COMUM': 0, 'RARO': .50, 'ÉPICO': .36, 'LENDÁRIO': .14 } },
 ];
 // itens exclusivos das caixas: [id, tipo, nome, raridade, cor]
 const BX = [
@@ -477,9 +484,25 @@ const LVI = [
 ];
 const BXBY = new Map(BX.map(c => [c.id, c]));
 BX.forEach(c => CATBY.set(c.id, c));
+// ACESSORIOS NOVOS (12): existem no jogo mas NAO sao obtidos em lugar nenhum ate o dono definir raridade/como ganhar.
+// [id, nome, raridade (provisoria), cor, grupo (so 1 equipado por grupo)]
+const ACCN = [
+  ['a_capacete', 'Capacete Espacial', 'RARO', '#7fd8ff', 'cab'],
+  ['a_fones', 'Fones Gamer RGB', 'RARO', '#ff4fd8', 'cab'],
+  ['a_bruxa', 'Chapéu de Bruxa', 'RARO', '#9b4dff', 'cab'],
+  ['a_foguete', 'Mochila Foguete', 'LENDÁRIO', '#ff7a1f', 'bolsa'],
+  ['a_machado', 'Machado nas Costas', 'RARO', '#b0b8c4', 'bolsa'],
+  ['a_aura', 'Aura no Chão', 'RARO', '#3ee0ff', 'aura'],
+  ['a_morcegos', 'Morcegos em Volta', 'RARO', '#7a2bd0', 'efx'],
+  ['a_ombreiras', 'Ombreiras de Armadura', 'ÉPICO', '#aab4c4', 'omb'],
+  ['a_nuvem', 'Nuvem de Tempestade', 'ÉPICO', '#5a6a8a', 'cab'],
+  ['a_pe_gelo', 'Pegadas de Gelo', 'ÉPICO', '#7fd8ff', 'pe'],
+].map(x => ({ id: x[0], k: 'a', n: x[1], p: 0, d: 'Acessório', r: x[2], g: x[4], col: x[3], tmp: false, nw: 1 }));
+ACCN.forEach(c => CATBY.set(c.id, c));
 LVI.forEach(c => CATBY.set(c.id, c));
 const dayKey = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 function purge(a) {
+  if (process.env.ACC_TEST === '1' && a) { a.inv = a.inv || []; for (const c of ACCN.concat(CAT.filter(q => q.nw))) if (!a.inv.includes(c.id)) a.inv.push(c.id); }
   if (!a || !a.tmp) return;
   const now = Date.now();
   for (const id of Object.keys(a.tmp)) {
@@ -508,8 +531,8 @@ function msView(a) {
   purge(a); const m = msOf(a);
   const list = MIS.map(x => ({ id: x[0], n: x[1], g: x[2], c: x[3], p: m.p[x[0]] || 0, d: m.c[x[0]] ? 1 : 0 }));
   const RCOL = { 'RARO': '#3b9cff', 'ÉPICO': '#b66bff', 'LENDÁRIO': '#ffb020', 'COMUM': '#9aa6b8' };
-  const inv = (a.inv || []).map(i => CATBY.get(i)).filter(c => c && ['s', 'w', 'a'].includes(c.k)).map(c => ({ id: c.id, k: c.k, n: c.n, r: c.r, col: c.col || RCOL[c.r] || '#9aa6b8', shop: BXBY.has(c.id) ? 0 : 1, g: c.g || '', exp: c.tmp ? ((a.tmp || {})[c.id] || 0) : 0, perm: c.tmp && !(a.tmp || {})[c.id] ? 1 : 0 }));
-  return { t: 'ms', coins: a.coins | 0, day: m.d, list, bonus: { c: MIS_BONUS, d: m.b ? 1 : 0, ok: MIS.every(x => (m.p[x[0]] || 0) >= x[2]) ? 1 : 0 }, boxes: BOXES.map(b => ({ id: b.id, n: b.n, p: b.p, pm: b.pm, t: b.t, ex: b.ex || 0, np: boxPool() })), wk: (a.ac && a.ac.wk) || {}, bxi: BX.map(c => ({ id: c.id, k: c.k, n: c.n, r: c.r, col: c.col })), items: inv, eq: eqView(a), next: Date.parse(m.d + 'T03:00:00Z') + 86400e3 };
+  const inv = (a.inv || []).map(i => CATBY.get(i)).filter(c => c && ['s', 'w', 'a'].includes(c.k)).map(c => ({ id: c.id, k: c.k, n: c.n, r: c.r, col: c.col || RCOL[c.r] || '#9aa6b8', shop: (BXBY.has(c.id) || c.nw) ? 0 : 1, g: c.g || '', exp: c.tmp ? ((a.tmp || {})[c.id] || 0) : 0, perm: c.tmp && !(a.tmp || {})[c.id] ? 1 : 0 }));
+  return { t: 'ms', coins: a.coins | 0, day: m.d, list, bonus: { c: MIS_BONUS, d: m.b ? 1 : 0, ok: MIS.every(x => (m.p[x[0]] || 0) >= x[2]) ? 1 : 0 }, boxes: BOXES.map(b => ({ id: b.id, n: b.n, p: b.p, pm: b.pm, t: b.t, ex: b.ex || 0, exl: b.ex ? CAT_EX().map(id => { const c = CATBY.get(id); return c ? { id, n: c.n, r: 'LENDÁRIO', k: 'w', col: /vazio/.test(id) ? '#ff2a55' : /hemo/.test(id) ? '#ff1230' : '#2a8bff' } : null; }).filter(Boolean) : undefined, np: boxPool(), ap: b.ap || 0, cr: b.cr, ai: b.ai ? b.ai.map(id => { const c = CATBY.get(id); return c ? { id, n: c.n, r: c.r, k: 'a', col: c.col } : null; }).filter(Boolean) : undefined })), wk: (a.ac && a.ac.wk) || {}, bxi: BX.map(c => ({ id: c.id, k: c.k, n: c.n, r: c.r, col: c.col })), items: inv, eq: eqView(a), next: Date.parse(m.d + 'T03:00:00Z') + 86400e3 };
 }
 const pcOf = (b, q) => (b.pcx && b.pcx[q.id] !== undefined) ? b.pcx[q.id] : q.pc;
 const CAT_EX = () => CAT.filter(c => /^w_(dragao|vazio|hemo)/.test(c[0] || c.id)).map(c => c.id || c[0]);
@@ -518,6 +541,19 @@ function openBox(a, bid) {
   const b = BOXES.find(x => x.id === bid); if (!b) return null;
   if ((a.coins | 0) < b.p) return null;
   a.coins -= b.p;
+  if (b.ai) {
+    a.inv = a.inv || []; a.eq = a.eq || {};
+    if (Math.random() >= b.ap) {
+      const n = b.cr[0] + Math.floor(Math.random() * (b.cr[1] - b.cr[0] + 1));
+      a.coins = (a.coins | 0) + n; save();
+      return { id: '_coins', k: 'c', n: n + ' MOEDAS', r: 'COMUM', col: '#ffd23f', dup: 0, coins: n, cn: 1, days: 0 };
+    }
+    const c = CATBY.get(b.ai[Math.floor(Math.random() * b.ai.length)]);
+    const res = { id: c.id, k: c.k, n: c.n, r: c.r, col: c.col, dup: 0, coins: 0, days: 0 };
+    if (a.inv.includes(c.id)) { res.dup = 1; res.coins = Math.round(b.p * .4); a.coins += res.coins; }
+    else { res.perm = 1; a.inv.push(c.id); const l = eqList(a, c.k); if (!l.some(i => { const d = CATBY.get(i); return d && grpOf(d) === grpOf(c); })) { l.push(c.id); a.eq[c.k] = l; } }
+    save(); return res;
+  }
   let it, R = Math.random();
   if (b.ex && R < b.ex) { const L = []; for (const id of CAT_EX()) { const c = CATBY.get(id); if (c) L.push({ id: c.id, k: c.k, n: c.n, r: 'LENDÁRIO', col: /vazio/.test(id) ? '#ff2a55' : /hemo/.test(id) ? '#ff1230' : '#2a8bff', g: c.g }); } it = L[Math.floor(Math.random() * L.length)]; }
   else R = (R - (b.ex || 0)) / (1 - (b.ex || 0));
@@ -614,16 +650,17 @@ function misMsg(ws, m) {
 /* ===== roleta da sorte diária ===== */
 // ordem visual dos 8 setores (sentido horário a partir do topo) + chance (soma = 100%)
 const RL = [
-  { k: 'c', v: 10, w: 30 }, { k: 'c', v: 50, w: 12 }, { k: 'c', v: 20, w: 25 }, { k: 's', w: 0.5 },
-  { k: 'c', v: 30, w: 19 }, { k: 'c', v: 100, w: 4 }, { k: 'c', v: 75, w: 7 }, { k: 'c', v: 200, w: 2.5 },
+  { k: 'c', v: 10, w: 29.7 }, { k: 'c', v: 50, w: 12 }, { k: 'c', v: 20, w: 25 }, { k: 's', w: 0.5 },
+  { k: 'c', v: 30, w: 19 }, { k: 'c', v: 100, w: 4 }, { k: 'c', v: 75, w: 7 }, { k: 'c', v: 200, w: 2.5 }, { k: 'a', id: 'a_foguete', w: 0.3 },
 ];
+const RL_AC_FALLBACK = 100; // se já tem a Mochila Foguete, o setor vira moedas
 const RL_SK = ['w_camo', 'w_carvao']; // skins comuns de arma, na ordem: ganhou uma, o setor passa a ser a próxima
 const RL_SK_FALLBACK = 250; // se já tem todas as skins da roleta, o setor vira moedas
 function rlSkin(a) { const inv = a.inv || []; const id = RL_SK.find(x => !inv.includes(x)); return id ? CATBY.get(id) : null; }
 function rlLeft() { const t = Date.now() - 3 * 3600e3; return (Math.floor(t / 864e5) + 1) * 864e5 + 3 * 3600e3 - Date.now(); }
 function rlView(a) {
   const sk = rlSkin(a), can = !(a.rl && a.rl.d === dayKey());
-  const segs = RL.map(x => x.k === 's' ? (sk ? { k: 's', id: sk.id, n: sk.n, col: sk.col || '#9aa6b8' } : { k: 'c', v: RL_SK_FALLBACK, sk: 1 }) : { k: 'c', v: x.v });
+  const segs = RL.map(x => x.k === 'a' ? ((a.inv || []).includes(x.id) ? { k: 'c', v: RL_AC_FALLBACK, sk: 1 } : { k: 'a', id: x.id, n: (CATBY.get(x.id) || {}).n || 'Acessório', col: (CATBY.get(x.id) || {}).col || '#ff7a1f' }) : x.k === 's' ? (sk ? { k: 's', id: sk.id, n: sk.n, col: sk.col || '#9aa6b8' } : { k: 'c', v: RL_SK_FALLBACK, sk: 1 }) : { k: 'c', v: x.v });
   return { t: 'rl', coins: a.coins | 0, can: can ? 1 : 0, left: can ? 0 : rlLeft(), segs, pct: RL.map(x => x.w) };
 }
 function rlSpin(a) {
@@ -634,13 +671,14 @@ function rlSpin(a) {
   a.rl = { d: dayKey() };
   const sg = before.segs[idx]; let prize;
   if (sg.k === 's') { grant(a, sg.id); prize = { k: 's', id: sg.id, n: sg.n }; }
+  else if (sg.k === 'a') { grant(a, sg.id); prize = { k: 'a', id: sg.id, n: sg.n }; }
   else { a.coins = (a.coins | 0) + sg.v; prize = { k: 'c', v: sg.v }; }
   save();
   return Object.assign(rlView(a), { t: 'rlr', idx, prize, segs: before.segs });
 }
 
 /* ===== passe de batalha (pago, via Pix) ===== */
-const BP_ID = 'bp1', BP_PRICE = 2999, BP_LV = 31, BP_XP = 120, BP_END = Date.parse('2027-03-01T03:00:00Z'), BP_NAME = 'Passe de Batalha · Temporada 1';
+const BP_ID = 'bp1', BP_PRICE = 2999, BP_LV = 34, BP_XP = 120, BP_END = Date.parse('2027-03-01T03:00:00Z'), BP_NAME = 'Passe de Batalha · Temporada 1';
 const BPI = [
   ['w_bp_cromo', 'w', 'Cromo Espelhado', 'LENDÁRIO', '#dfe8f2'],
   ['w_bp_galaxia', 'w', 'Galáxia', 'LENDÁRIO', '#6a4cff'],
@@ -656,11 +694,11 @@ BPI.forEach(c => { CATBY.set(c.id, c); BXBY.set(c.id, c); });
 CATBY.set(BP_ID, { id: BP_ID, k: 'p', n: BP_NAME, p: BP_PRICE, d: 'Passe de Batalha', r: 'LENDÁRIO', g: '' });
 const BP_LVP = 150;
 [1, 3, 5, 10].forEach(n => CATBY.set('bpl' + n, { id: 'bpl' + n, k: 'p', n: 'Passe: +' + n + (n > 1 ? ' níveis' : ' nível'), p: BP_LVP * n, d: 'Pular níveis', r: 'LENDÁRIO', g: '' }));
-const BP_IT = { 2: 'w_bp_cromo', 4: 'a_bp_anel', 6: 'w_bp_galaxia', 9: 'w_bp_fogo', 10: 's_bp_fantasma', 13: 'a_bp_espinhos', 18: 'w_bp_esmeralda', 22: 'w_bp_obsidiana', 30: 's_bp_imperador' };
+const BP_IT = { 2: 'w_bp_cromo', 4: 'a_bp_anel', 6: 'w_bp_galaxia', 9: 'w_bp_fogo', 10: 's_bp_fantasma', 13: 'a_bp_espinhos', 18: 'w_bp_esmeralda', 22: 'w_bp_obsidiana', 30: 's_bp_imperador', 31: 'a_nuvem', 32: 'a_pe_gelo', 33: 'a_ombreiras' };
 const BPR = [];
 for (let l = 1; l <= BP_LV; l++) {
-  const it = BP_IT[l] ? BXBY.get(BP_IT[l]) : null;
-  BPR.push({ l, p: l === 31 ? { nk: 1, n: 'Troca de Nick' } : it ? { i: it.id, n: it.n, k: it.k, col: it.col } : { c: Math.round((50 + 5 * l) / 10) * 10 }, f: l === 31 ? { i: 'a_bolsa_arg', n: 'Bolsa da Argentina', k: 'a', col: '#74acdf', shop: 1 } : l % 5 === 0 ? { c: 50 } : null });
+  const it = BP_IT[l] ? (BXBY.get(BP_IT[l]) || CATBY.get(BP_IT[l])) : null;
+  BPR.push({ l, p: l === 34 ? { nk: 1, n: 'Troca de Nick' } : it ? { i: it.id, n: it.n, k: it.k, col: it.col } : { c: Math.round((50 + 5 * l) / 10) * 10 }, f: l === 34 ? { i: 'a_bolsa_arg', n: 'Bolsa da Argentina', k: 'a', col: '#74acdf', shop: 1 } : l % 5 === 0 ? { c: 50 } : null });
 }
 const BPX = { k: 4, hs: 2, rw: 6, mp: 20, mw: 15, sk: 1 };
 function bpOf(a) { if (!a.bp) a.bp = { x: 0, p: {}, f: {} }; return a.bp; }
