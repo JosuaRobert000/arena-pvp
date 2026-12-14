@@ -353,10 +353,16 @@ const CAT = [
   ['a_pf_bn_verificado', 'a', 'Banner Verificado', 1000, 'Exclusivo: banner dourado "Verificado" para o seu perfil (escolha em PERFIL → EDITAR)', 'LENDÁRIO'],
   ['a_pf_verificado', 'a', 'Avatar + Banner Verificado', 1000, 'Exclusivo: avatar e banner dourados "Verificado" para o seu perfil (escolha em PERFIL → EDITAR)', 'LENDÁRIO'],
   ['a_verificado', 'a', 'Selo de Verificado', 1000, 'Selo dourado animado de verificado ao lado do seu nome no perfil e nas partidas', 'LENDÁRIO'],
+  ['w_kn_h1', 'w', 'Garra Sede de Sangue', 1500, 'Skin exclusiva da faca Garra: lâmina carmesim com veias que pulsam como um coração, sangue escorrendo e névoa vermelha. Abate com a faca: jorro de sangue, garras e poça no chão.', 'LENDÁRIO', 'knife'],
+  ['w_kn_h2', 'w', 'Tática Sede de Sangue', 1500, 'Skin exclusiva da faca Tática: lâmina carmesim com veias que pulsam como um coração, sangue escorrendo e névoa vermelha. Abate com a faca: jorro de sangue, garras e poça no chão.', 'LENDÁRIO', 'knife'],
+  ['w_kn_h3', 'w', 'Adaga Sede de Sangue', 1500, 'Skin exclusiva da Adaga: lâmina carmesim com veias que pulsam como um coração, sangue escorrendo e névoa vermelha. Abate com a faca: jorro de sangue, garras e poça no chão.', 'LENDÁRIO', 'knife'],
   ['nick1', 'n', 'Troca de Nick', 3000, 'Mude o nome da sua conta. Vale 1 troca: depois de pago, digite o novo nome aqui na loja', 'ÉPICO'],
 ].map(x => ({ id: x[0], k: x[1], n: x[2], p: x[3], d: x[4], r: x[5], g: x[6] || '' }));
 CAT.forEach(c => { if (/^a_(espada|aguia|pe_fogo|colete|balas)$/.test(c.id)) c.nw = 1; });
 const CATBY = new Map(CAT.map(c => [c.id, c]));
+// facas gratuitas (todas as contas): escolha no inventário, aba ARMAS
+const KNF = [['w_kn_1', 'Faca Garra', '#c8cfd9'], ['w_kn_2', 'Faca Tática', '#9aa3ad'], ['w_kn_3', 'Adaga Azul', '#3fa0ff']].map(x => ({ id: x[0], k: 'w', n: x[1], p: 0, d: 'Faca grátis para todos', r: 'COMUM', g: 'knife', col: x[2], tmp: false, nw: 1 }));
+KNF.forEach(c => CATBY.set(c.id, c));
 DB.orders = DB.orders || []; DB.nextOrd = DB.nextOrd || 1;
 const tlv = (i, v) => i + String(v.length).padStart(2, '0') + v;
 function crc16(s) { let c = 0xFFFF; for (let i = 0; i < s.length; i++) { c ^= s.charCodeAt(i) << 8; for (let j = 0; j < 8; j++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; } return c.toString(16).toUpperCase().padStart(4, '0'); }
@@ -426,20 +432,24 @@ function cosOf(a) {
   if (!a) return { s: '', w: '', a: '' };
   purge(a);
   const inv = a.inv || [], g = k => eqList(a, k).filter(i => inv.includes(i));
-  const al = g('a').filter(x => !x.startsWith('a_pf_')); if (inv.includes('a_verificado') && !al.includes('a_verificado')) al.push('a_verificado');
+  const al = g('a').filter(x => !x.startsWith('a_pf_')).filter((x, i, arr) => x === 'a_verificado' || arr.slice(0, i).filter(accVis).length < ACC_MAX); if (inv.includes('a_verificado') && !al.includes('a_verificado')) al.push('a_verificado');
   const o = { s: g('s')[0] || '', w: g('w').join(','), a: al.join(',') };
   if (inv.includes('bp1')) o.b = 1;
   const wk = (a.ac && a.ac.wk) || {}, wt = {}; for (const k of Object.keys(wk)) { const n = wk[k] | 0, t = n >= 1000 ? 3 : n >= 500 ? 2 : n >= 100 ? 1 : 0; if (t) wt[k] = t; }
   if (Object.keys(wt).length) o.wt = wt;
   return o;
 }
+const ACC_MAX = 5; // limite de acessórios equipados ao mesmo tempo
+const accVis = id => id !== 'a_verificado' && !String(id).startsWith('a_pf_');
+const accCount = a => eqList(a, 'a').filter(i => accVis(i) && (a.inv || []).includes(i)).length;
+const accOk = (a, c) => !c || c.k !== 'a' || !accVis(c.id) || accCount(a) < ACC_MAX;
 function grant(a, item) {
   if (item === 'nick1') { a.nk = (a.nk | 0) + 1; save(); return; }
   if (/^bpl\d+$/.test(item)) { const n = parseInt(item.slice(3), 10) || 0, b = bpOf(a); b.x = Math.min(BP_LV * BP_XP, (b.x | 0) + n * BP_XP); save(); return; }
   if (item === 'bp1') { a.inv = a.inv || []; if (!a.inv.includes('bp1')) a.inv.push('bp1'); save(); return; }
   a.inv = a.inv || []; if (!a.inv.includes(item)) a.inv.push(item); a.eq = a.eq || {};
   const c = CATBY.get(item);
-  if (c) { const l = eqList(a, c.k); if (!l.some(i => { const d = CATBY.get(i); return d && grpOf(d) === grpOf(c); })) l.push(item); a.eq[c.k] = l; }
+  if (c) { const l = eqList(a, c.k); if (accOk(a, c) && !l.some(i => { const d = CATBY.get(i); return d && grpOf(d) === grpOf(c); })) l.push(item); a.eq[c.k] = l; }
   save();
 }
 
@@ -502,6 +512,7 @@ ACCN.forEach(c => CATBY.set(c.id, c));
 LVI.forEach(c => CATBY.set(c.id, c));
 const dayKey = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 function purge(a) {
+  if (a) { a.inv = a.inv || []; for (const c of KNF) if (!a.inv.includes(c.id)) a.inv.push(c.id); }
   if (process.env.ACC_TEST === '1' && a) { a.inv = a.inv || []; for (const c of ACCN.concat(CAT.filter(q => q.nw))) if (!a.inv.includes(c.id)) a.inv.push(c.id); }
   if (!a || !a.tmp) return;
   const now = Date.now();
@@ -551,7 +562,7 @@ function openBox(a, bid) {
     const c = CATBY.get(b.ai[Math.floor(Math.random() * b.ai.length)]);
     const res = { id: c.id, k: c.k, n: c.n, r: c.r, col: c.col, dup: 0, coins: 0, days: 0 };
     if (a.inv.includes(c.id)) { res.dup = 1; res.coins = Math.round(b.p * .4); a.coins += res.coins; }
-    else { res.perm = 1; a.inv.push(c.id); const l = eqList(a, c.k); if (!l.some(i => { const d = CATBY.get(i); return d && grpOf(d) === grpOf(c); })) { l.push(c.id); a.eq[c.k] = l; } }
+    else { res.perm = 1; a.inv.push(c.id); const l = eqList(a, c.k); if (accOk(a, c) && !l.some(i => { const d = CATBY.get(i); return d && grpOf(d) === grpOf(c); })) { l.push(c.id); a.eq[c.k] = l; } }
     save(); return res;
   }
   let it, R = Math.random();
@@ -579,14 +590,14 @@ function openBox(a, bid) {
   else if (it.pf) { res.perm = 1; res.eqp = it.pfk; a[it.pfk] = it.pfv; }
   if (!a.inv.includes(it.id)) a.inv.push(it.id);
   const l = eqList(a, it.k);
-  if (!it.pf && !l.some(i => { const d = CATBY.get(i); return d && grpOf(d) === grpOf(it); })) { l.push(it.id); a.eq[it.k] = l; }
+  if (!it.pf && accOk(a, it) && !l.some(i => { const d = CATBY.get(i); return d && grpOf(d) === grpOf(it); })) { l.push(it.id); a.eq[it.k] = l; }
   save();
   return res;
 }
 /* ===== recompensas de nível da conta (2 a 100): moedas todo nível + itens em marcos ===== */
 const LVSP = {
   10: { i: 'a_aureola', d: 3 }, 15: { i: 'a_pf_bn_soldado' }, 20: { i: 'a_chifres', d: 7 }, 25: { i: 'a_cartola', d: 3 },
-  30: { i: 'w_sangue', c: 100 }, 35: { i: 'a_orbitas', d: 3 }, 40: { i: 'a_aureola', c: 50 }, 50: { i: ['a_pf_bn_arena', 'a_pf_av_alvo'], c: 400 },
+  30: { i: ['w_sangue', 'a_nuvem'], c: 100 }, 35: { i: 'a_orbitas', d: 3 }, 40: { i: ['a_aureola', 'a_foguete'], c: 50 }, 50: { i: ['a_pf_bn_arena', 'a_pf_av_alvo'], c: 400 },
   55: { i: 'a_chifres' }, 60: { i: 'w_ouro', c: 150 }, 65: { i: 'a_cartola' }, 70: { i: 'a_orbitas', c: 50 }, 80: { c: 100 },
   90: { i: 'w_roxo', c: 200 }, 100: { i: ['a_pf_bn_nv100', 'a_pf_av_nv100'], c: 100 },
 };
@@ -678,7 +689,7 @@ function rlSpin(a) {
 }
 
 /* ===== passe de batalha (pago, via Pix) ===== */
-const BP_ID = 'bp1', BP_PRICE = 2999, BP_LV = 34, BP_XP = 120, BP_END = Date.parse('2027-03-01T03:00:00Z'), BP_NAME = 'Passe de Batalha · Temporada 1';
+const BP_ID = 'bp1', BP_PRICE = 2999, BP_LV = 33, BP_XP = 120, BP_END = Date.parse('2027-03-01T03:00:00Z'), BP_NAME = 'Passe de Batalha · Temporada 1';
 const BPI = [
   ['w_bp_cromo', 'w', 'Cromo Espelhado', 'LENDÁRIO', '#dfe8f2'],
   ['w_bp_galaxia', 'w', 'Galáxia', 'LENDÁRIO', '#6a4cff'],
@@ -694,11 +705,11 @@ BPI.forEach(c => { CATBY.set(c.id, c); BXBY.set(c.id, c); });
 CATBY.set(BP_ID, { id: BP_ID, k: 'p', n: BP_NAME, p: BP_PRICE, d: 'Passe de Batalha', r: 'LENDÁRIO', g: '' });
 const BP_LVP = 150;
 [1, 3, 5, 10].forEach(n => CATBY.set('bpl' + n, { id: 'bpl' + n, k: 'p', n: 'Passe: +' + n + (n > 1 ? ' níveis' : ' nível'), p: BP_LVP * n, d: 'Pular níveis', r: 'LENDÁRIO', g: '' }));
-const BP_IT = { 2: 'w_bp_cromo', 4: 'a_bp_anel', 6: 'w_bp_galaxia', 9: 'w_bp_fogo', 10: 's_bp_fantasma', 13: 'a_bp_espinhos', 18: 'w_bp_esmeralda', 22: 'w_bp_obsidiana', 30: 's_bp_imperador', 31: 'a_nuvem', 32: 'a_pe_gelo', 33: 'a_ombreiras' };
+const BP_IT = { 2: 'w_bp_cromo', 4: 'a_bp_anel', 6: 'w_bp_galaxia', 9: 'w_bp_fogo', 10: 's_bp_fantasma', 13: 'a_bp_espinhos', 18: 'w_bp_esmeralda', 22: 'w_bp_obsidiana', 30: 's_bp_imperador', 31: 'a_pe_gelo', 32: 'a_ombreiras' };
 const BPR = [];
 for (let l = 1; l <= BP_LV; l++) {
   const it = BP_IT[l] ? (BXBY.get(BP_IT[l]) || CATBY.get(BP_IT[l])) : null;
-  BPR.push({ l, p: l === 34 ? { nk: 1, n: 'Troca de Nick' } : it ? { i: it.id, n: it.n, k: it.k, col: it.col } : { c: Math.round((50 + 5 * l) / 10) * 10 }, f: l === 34 ? { i: 'a_bolsa_arg', n: 'Bolsa da Argentina', k: 'a', col: '#74acdf', shop: 1 } : l % 5 === 0 ? { c: 50 } : null });
+  BPR.push({ l, p: l === 33 ? { nk: 1, n: 'Troca de Nick' } : it ? { i: it.id, n: it.n, k: it.k, col: it.col } : { c: Math.round((50 + 5 * l) / 10) * 10 }, f: l === 33 ? { i: 'a_bolsa_arg', n: 'Bolsa da Argentina', k: 'a', col: '#74acdf', shop: 1 } : l % 5 === 0 ? { c: 50 } : null });
 }
 const BPX = { k: 4, hs: 2, rw: 6, mp: 20, mw: 15, sk: 1 };
 function bpOf(a) { if (!a.bp) a.bp = { x: 0, p: {}, f: {} }; return a.bp; }
@@ -708,7 +719,7 @@ function giveItem(a, id) {
   a.inv = a.inv || []; a.eq = a.eq || {};
   if (!a.inv.includes(id)) a.inv.push(id);
   const l = eqList(a, it.k);
-  if (!l.some(i => { const d = CATBY.get(i); return d && grpOf(d) === grpOf(it); })) { l.push(id); a.eq[it.k] = l; }
+  if (accOk(a, it) && !l.some(i => { const d = CATBY.get(i); return d && grpOf(d) === grpOf(it); })) { l.push(id); a.eq[it.k] = l; }
 }
 function bpView(a) {
   const b = bpOf(a), own = (a.inv || []).includes(BP_ID) ? 1 : 0, lv = Math.min(BP_LV, Math.floor((b.x | 0) / BP_XP));
@@ -733,7 +744,11 @@ function shopMsg(ws, m) {
     if (!c || c.k !== k || !(a.inv || []).includes(it)) return out({ t: 'autherr', m: 'Você não tem esse item' });
     let l = eqList(a, k);
     if (m.off) l = l.filter(i => i !== it);
-    else { l = l.filter(i => { const d = CATBY.get(i); return d && grpOf(d) !== grpOf(c); }); l.push(it); }
+    else {
+      l = l.filter(i => { const d = CATBY.get(i); return d && grpOf(d) !== grpOf(c); });
+      if (k === 'a' && accVis(it) && l.filter(accVis).length >= ACC_MAX) return out({ t: 'autherr', m: 'Limite de ' + ACC_MAX + ' acessórios equipados. Desequipe um para usar este.' });
+      l.push(it);
+    }
     a.eq[k] = l;
     save(); return state();
   }
@@ -1126,7 +1141,7 @@ class Room {
       }
       if (p.bzAt && now >= p.bzAt) {
         p.bzAt = 0;
-        if (p.alive) for (const v of this.players.values()) if (v.in && v.alive && v.team !== p.team && Math.hypot(v.x - p.x, v.z - p.z) < 3.2) { v.slowU = now + 1000; this.send(v, { t: 'slow', d: 1, f: .5, s: 'bz' }); if (!this.bombDmg(p, v, 55, now)) return; }
+        if (p.alive) for (const v of this.players.values()) if (v.in && v.alive && v.team !== p.team && Math.hypot(v.x - p.x, v.z - p.z) < 3.2) { v.slowU = now + 1000; this.send(v, { t: 'slow', d: 1, f: .5, s: 'bz' }); if (!this.bombDmg(p, v, 60, now)) return; }
       }
     }
     this.ag = (this.ag || []).filter(a => { if (now < a.until) return true; if (a.until) this.all({ t: 'agx', id: a.id }); else this.all({ t: 'agx', id: a.id }); return false; });
@@ -1477,7 +1492,10 @@ class Room {
           break;
         }
         p.chLast = now;
-        this.all({ t: 'chat', id: p.id, n: p.name, tm: p.team, x: tx });
+        if (m.c === 't' && p.team !== undefined && p.team !== null) {
+          const o = JSON.stringify({ t: 'chat', id: p.id, n: p.name, tm: p.team, x: tx, c: 't' });
+          for (const q of this.players.values()) if (q.team === p.team && q.ws.readyState === 1) q.ws.send(o);
+        } else this.all({ t: 'chat', id: p.id, n: p.name, tm: p.team, x: tx });
         break;
       }
       case 'ping': this.send(p, { t: 'pong', ts: m.ts }); break;
