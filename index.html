@@ -1842,7 +1842,7 @@ h1.lxh .c::before{background:linear-gradient(#2dd8ff,#2dd8ff);-webkit-background
 #lxtip{font-size:.8em;color:#aebbe0;letter-spacing:.08em;min-height:1.3em;transition:opacity .5s;text-shadow:0 1px 3px #000}
 #lob #rl{margin:0;width:100%}#lob #rll{max-height:clamp(3.2em,15vh,9em)}
 @media (max-aspect-ratio:1/1){#lob .vsbox.lx{height:auto;max-height:98vh;overflow:auto}.lx-grid{grid-template-columns:1fr}.lx-mid{order:-1}.lx-tiles,#lob .lxsilw{display:none}.lx-ch{top:0}#lob h1.lxh{font-size:min(10vw,52px)}.lx-top{flex-wrap:wrap}}
-</style><div class="vsbox lx"><div class="lx-top"><div class="pvtag">ONLINE · 5 CONTRA 5 · v308</div><div class="sn" id="lxseason"></div></div>
+</style><div class="vsbox lx"><div class="lx-top"><div class="pvtag">ONLINE · 5 CONTRA 5 · v309</div><div class="sn" id="lxseason"></div></div>
 <div class="lx-grid"><div class="lx-col L"><label>JOGADOR</label><div class="pvf vb"><input id="lbn" placeholder="SEU NOME" maxlength="14" autocomplete="off"><i id="vfb"></i></div><div class="lx-card" id="lxacc"></div><div id="plp"></div><div id="frl"></div><div class="lx-tiles"><div><b>5 × 5</b><span>MODO</span></div><div><b>9</b><span>RODADAS · 1º A 5</span></div><div><b>4:00</b><span>POR RODADA</span></div><div><b>5</b><span>ARMAS</span></div></div></div>
 <div class="lx-mid"><svg class="lx-ch" viewBox="0 0 200 200"><g fill="none" stroke="#fff" stroke-width="1.5"><circle cx="100" cy="100" r="74"/><circle cx="100" cy="100" r="52" stroke-dasharray="4 8"/><circle cx="100" cy="100" r="6"/></g><g stroke="#ffd23f" stroke-width="3"><path d="M100 4v34M100 162v34M4 100h34M162 100h34"/></g></svg>
 <h1 class="lxh"><span class="a">ARENA</span><span class="c" data-t="CRÍTICA">CRÍTICA</span></h1><div class="lx-sub">TIRO TÁTICO · MULTIPLAYER</div><div class="vsm">VS<i class="a"></i><i class="c"></i></div><button id="lbg">JOGUE COM SEUS AMIGOS</button><button id="rkb" type="button">🏆 RANQUEADO</button><button id="shopb" type="button">🛒 LOJA</button><button id="msb" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="#2a1600" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18v11H3zM2 5h20v4H2zM12 5v15"/><path d="M12 5c-2-4-6-3-5 0M12 5c2-4 6-3 5 0"/></svg>MISSÕES<span class="bd"></span></button><button id="invb" type="button"><svg class="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7V5a4 4 0 018 0v2"/><rect x="4" y="7" width="16" height="14" rx="4"/><path d="M4 14h16M10 14v2h4v-2"/></svg>INVENTÁRIO</button><button id="infb" type="button"><svg class="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.4a2.9 2.9 0 115 2c-.9.7-2.2 1.2-2.2 2.6M12 17.4v.1"/></svg>COMO JOGAR</button><button id="lbo" type="button">🎯 ÁREA DE TREINO</button><button id="pwab" type="button" style="display:none">📲 BAIXAR</button><div id="lbs"></div></div>
@@ -1982,6 +1982,7 @@ function renderLobby(){
  const st=document.getElementById('tstart'),isHost=me===hostId,ok=teams[0].length>0&&teams[1].length>0;
  st.style.display=isHost?'block':'none';st.disabled=!ok;
  document.getElementById('tmsg').textContent=isHost?(ok?'Você é o dono da sala. Inicie quando quiser.':'Precisa de ao menos 1 jogador em cada equipe.'):'Aguardando o dono da sala iniciar...';
+ window.mapUi&&window.mapUi(me,hostId);
 }
 function showLobby(){tsel.style.display='flex';renderLobby()}
 document.getElementById('tjb').onclick=()=>send({t:'team',team:0});
@@ -2017,6 +2018,7 @@ window.netAgain=function(){showWait('Voltando para a sala...')};
 window.netLeave=function(){
  const inGame=phase==='live'||phase==='between';
  if(window.NETRK&&inGame&&!confirm('Partida ranqueada em andamento.\nSe sair agora você perde 25 PR. Sair mesmo?'))return;
+ window.mapLeave&&window.mapLeave();
  const w=ws;ws=null;window.NET=false;window.NETRK=false;me=null;rosterData=[];hostId=null;roomCode='';
  clearInterval(pingT);clearInterval(stT);
  if(w){w.onclose=null;w.onmessage=null;try{w.close()}catch(e){}}
@@ -2052,6 +2054,7 @@ const _fx=fxShot;
 fxShot=function(e,q,o,d){_fx(e,q,o,d);if(window.NET&&e===P)send({t:'fire',o:[+o[0].toFixed(2),+o[1].toFixed(2),+o[2].toFixed(2)],d:[+d[0].toFixed(3),+d[1].toFixed(3),+d[2].toFixed(3)]})};
 
 function on(m){
+ window.mapOn&&window.mapOn(m);
  switch(m.t){
   case 'welcome':window.SV=m.sv|0;
    me=m.id;myTeam=m.team;roomCode=m.code;window.NET=true;window.NETRK=!!m.ranked;lob.style.display='none';
@@ -2920,28 +2923,27 @@ MAPS.speed={build:speed};
 
 window.MAPSEL=0;
 const NAMES=['STRATEGY MAP','DESERT MAP','SPEED MAP'],IDS=['main','desert','speed'];
-function ui(){
+function ui(me,hostId){
  let b=document.getElementById('mapsel');const tm=document.getElementById('tmsg');if(!tm)return;
  if(!b){b=document.createElement('div');b.id='mapsel';tm.parentNode.insertBefore(b,tm);
   b.style.cssText='display:flex;flex-wrap:wrap;gap:5px;justify-content:center;align-items:center;margin:0 0 6px;font:700 11px system-ui,sans-serif;color:#cfd8e6';
   b.innerHTML='<span style="opacity:.8">MAPA</span><button data-m="0"></button><button data-m="1"></button><button data-m="2"></button>';
   b.querySelectorAll('button').forEach(x=>{x.style.cssText='padding:6px 7px;border-radius:8px;border:1px solid #3a4558;background:#161c28;color:#cfd8e6;font:700 11px system-ui,sans-serif;letter-spacing:.5px';x.textContent=NAMES[+x.dataset.m];
-   x.onclick=()=>{if(window.NETRK||me!==hostId)return;send({t:'map',m:+x.dataset.m})}})}
+   x.onclick=()=>{if(window.NETRK||!window.__mapHost)return;window.netSend({t:'map',m:+x.dataset.m})}})}
  b.style.display=window.NETRK?'none':'flex';
- const host=me===hostId;
+ const host=me===hostId;window.__mapHost=host;
  b.querySelectorAll('button').forEach(x=>{const o=+x.dataset.m===(window.MAPSEL|0);x.style.background=o?'#ffd23f':'#161c28';x.style.color=o?'#10131c':'#cfd8e6';x.style.opacity=host||o?'1':'.45';x.style.pointerEvents=host?'auto':'none'});
 }
-const _rl=renderLobby;renderLobby=function(){_rl();try{ui()}catch(e){}};
-const _on=on;on=function(m){
+window.mapUi=function(me_,host_){try{ui(me_,host_)}catch(e){console.error('mapUi',e)}};
+window.mapOn=function(m){
  try{
   if(m&&m.t==='welcome'){window.MAPSEL=m.map|0;MG.use(m.phase==='lobby'||window.TRN?'main':IDS[window.MAPSEL]||'main')}
   else if(m&&m.t==='roster'){window.MAPSEL=m.map|0}
   else if(m&&m.t==='lobby'){MG.use('main')}
   else if(m&&m.t==='round'){window.MAPSEL=m.map|0;MG.use(IDS[window.MAPSEL]||'main')}
  }catch(e){console.error('map',e)}
- return _on(m);
 };
-const _nl=window.netLeave;if(_nl)window.netLeave=function(){const r=_nl.apply(this,arguments);try{if(!window.NET)MG.use('main')}catch(e){}return r};
+window.mapLeave=function(){try{MG.use('main')}catch(e){}};
 })();
 </script>
 <style id="trx2css">
