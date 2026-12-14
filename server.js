@@ -130,7 +130,7 @@ for (const sg of ['SIGTERM', 'SIGINT']) process.on(sg, () => { if (bye) return; 
 const seasonId = () => { const d = new Date(); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0'); };
 const seasonDays = () => { const d = new Date(); return Math.ceil((Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - d.getTime()) / 864e5); };
 const tierOf = pr => { let t = 0; TIERS.forEach((x, i) => { if (pr >= x[0]) t = i; }); return t; };
-function roll(a) { const s = seasonId(); if (a.season !== s) { if (a.season) { (a.hist = a.hist || []).push({ s: a.season, pr: a.pr, t: tierOf(a.pr) }); a.hist = a.hist.slice(-12); { const h = a.hist.slice(-3), av = h.reduce((x, y) => x + y.pr, 0) / h.length; a.pr = Math.max(PR_START, Math.round(PR_START + (av - PR_START) * 0.5)); } } a.season = s; a.sw = 0; a.sl = 0; save(); } return a; }
+function roll(a) { const s = seasonId(); if (a.season !== s) { if (a.season) { (a.hist = a.hist || []).push({ s: a.season, pr: a.pr, t: tierOf(a.pr) }); a.hist = a.hist.slice(-12); { const h = a.hist.slice(-3), av = h.reduce((x, y) => x + y.pr, 0) / h.length; a.pr = Math.max(PR_START, Math.round(PR_START + (av - PR_START) * 0.5)); } } a.season = s; a.sw = 0; a.sl = 0; a.hp = {}; save(); } return a; }
 function newAcc(name, extra) {
   const a = Object.assign({ id: DB.nextAcc++, name, pr: PR_START, w: 0, l: 0, k: 0, d: 0, sw: 0, sl: 0, season: seasonId(), tks: [], hist: [], created: Date.now() }, extra);
   DB.acc[a.id] = a; byName.set(name.toLowerCase(), a); if (a.gid) byGid.set(a.gid, a); save(); return a;
@@ -148,9 +148,43 @@ function gainXp(a, n, p) {
 }
 const lvOf = a => { const xp = Math.max(0, (a.k | 0) * 10 + (a.w | 0) * 60 + (a.l | 0) * 25 + (a.xp | 0)), lv = Math.min(100, Math.floor(Math.sqrt(xp / 50)) + 1); return { lv, xp, lo: 50 * (lv - 1) * (lv - 1), hi: lv >= 100 ? 0 : 50 * lv * lv }; };
 const profOf = a => { roll(a); const t = tierOf(a.pr), nx = TIERS[t + 1]; return { name: a.name, pr: a.pr, tier: t, tn: TIERS[t][1], lo: TIERS[t][0], nx: nx ? nx[0] : null, w: a.w, l: a.l, k: a.k, d: a.d, sw: a.sw, sl: a.sl, season: a.season, days: seasonDays(), hist: a.hist || [], google: !!a.gid, inv: a.inv || [], eq: eqView(a) }; };
-function leaderboard() {
-  const s = seasonId();
-  return Object.values(DB.acc).map(roll).filter(a => a.sw + a.sl > 0).sort((a, b) => b.pr - a.pr || b.sw - a.sw).slice(0, 10).map(a => ({ name: a.name, pr: a.pr, tier: tierOf(a.pr), w: a.sw, l: a.sl }));
+/* ===== pontos de herói (ranking global e top personagens) ===== */
+const HP_N = 100;
+function hpGain(p, won) {
+  // desempenho da partida com o herói: abates, assistências, dano, mortes e resultado
+  const v = (p.k | 0) * 4 + (p.as | 0) * 2 + (p.dm || 0) / 60 - (p.d | 0) * 1.5 + (won ? 20 : 5);
+  return Math.max(0, Math.min(150, Math.round(v)));
+}
+let HPC = { t: 0, v: null };
+function hpBoard() {
+  if (HPC.v && Date.now() - HPC.t < 15000) return HPC.v;
+  const accs = Object.values(DB.acc).map(roll), all = [], per = Array.from({ length: 10 }, () => []);
+  for (const a of accs) {
+    const hp = a.hp || {}; let tot = 0, bh = -1, bv = 0;
+    for (let i = 0; i < 10; i++) { const v = hp[i] | 0; if (v > 0) { tot += v; per[i].push({ id: a.id, name: a.name, tier: tierOf(a.pr), pts: v }); if (v > bv) { bv = v; bh = i; } } }
+    if (tot > 0) all.push({ id: a.id, name: a.name, tier: tierOf(a.pr), pts: tot, top: bh });
+  }
+  const so = (x, y) => y.pts - x.pts || (x.name < y.name ? -1 : 1);
+  all.sort(so); per.forEach(l => l.sort(so));
+  HPC = { t: Date.now(), v: { all, per } }; return HPC.v;
+}
+function hpView(tok) {
+  const B = hpBoard(), me = tok ? byTok.get(String(tok)) : null, cut = l => l.length >= HP_N ? l[HP_N - 1].pts : 0;
+  const strip = l => l.slice(0, HP_N).map(x => ({ name: x.name, tier: x.tier, pts: x.pts, top: x.top }));
+  const o = { t: 'lbx', g: strip(B.all), h: B.per.map(strip), cg: cut(B.all), ch: B.per.map(cut), n: HP_N, season: seasonId(), days: seasonDays() };
+  if (me) {
+    roll(me); const hp = me.hp || {}, mine = []; for (let i = 0; i < 10; i++) mine.push(hp[i] | 0);
+    const tot = mine.reduce((x, y) => x + y, 0), pos = B.all.findIndex(x => x.id === me.id), hpos = B.per.map((l, i) => l.findIndex(x => x.id === me.id));
+    o.me = { pts: tot, pos: pos >= 0 && pos < HP_N ? pos + 1 : 0, hp: mine, hpos: hpos.map(p => (p >= 0 && p < HP_N) ? p + 1 : 0) };
+  }
+  return o;
+}
+function leaderboard(tok) {
+  const all = Object.values(DB.acc).map(roll).filter(a => a.sw + a.sl > 0).sort((a, b) => b.pr - a.pr || b.sw - a.sw || (a.name < b.name ? -1 : 1));
+  const list = all.slice(0, 100).map(a => ({ name: a.name, pr: a.pr, tier: tierOf(a.pr), tn: TIERS[tierOf(a.pr)][1], w: a.sw, l: a.sl }));
+  const me = tok ? byTok.get(String(tok)) : null; let mm = null;
+  if (me) { roll(me); const p = all.findIndex(x => x.id === me.id); mm = { pr: me.pr, tier: tierOf(me.pr), pos: p >= 0 && p < 100 ? p + 1 : 0, played: me.sw + me.sl > 0 ? 1 : 0, cut: all.length >= 100 ? all[99].pr : 0 }; }
+  return { list, me: mm, n: 100, full: all.length >= 100 };
 }
 function verifyGoogle(cred) {
   return new Promise(res => {
@@ -166,7 +200,8 @@ async function authMsg(ws, m) {
   const out = o => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
   ws.authN = (ws.authN || 0) + 1; if (ws.authN > 12) { ws.close(); return; }
   if (m.t === 'cfg') return out({ t: 'cfg', gid: GOOGLE_ID, season: seasonId(), days: seasonDays() });
-  if (m.t === 'lb') return out({ t: 'lb', list: leaderboard(), season: seasonId(), days: seasonDays() });
+  if (m.t === 'lbx') return out(hpView(m.tok));
+  if (m.t === 'lb') { const L = leaderboard(m.tok); return out({ t: 'lb', list: L.list, me: L.me, n: L.n, full: L.full, season: seasonId(), days: seasonDays() }); }
   if (m.t === 'tok') { const a = byTok.get(String(m.tok || '')); return out(a ? { t: 'auth', ok: 1, tok: m.tok, prof: profOf(a) } : { t: 'auth', ok: 0 }); }
   if (m.t === 'reg') {
     const name = cleanName(m.name), pw = String(m.pw || '');
@@ -265,7 +300,8 @@ function applyRanked(r, winTeam) {
     if (a.pr + d < 0) d = -a.pr;
     roll(a); a.pr += d; if (won) { a.w++; a.sw++; } else { a.l++; a.sl++; } a.k += p.k; a.d += p.d;
     p.prd = d; gainXp(a, won ? 50 : 20, p);
-    r.send(p, { t: 'rank', won, d, pf, st: { k: p.k, d: p.d, dm: Math.round(p.dm || 0) }, prof: profOf(a) });
+    const hh = p.h | 0, hg = hpGain(p, won); a.hp = a.hp || {}; a.hp[hh] = (a.hp[hh] | 0) + hg; HPC.t = 0;
+    r.send(p, { t: 'rank', won, d, pf, hg: { h: hh, v: hg, tot: a.hp[hh] }, st: { k: p.k, d: p.d, dm: Math.round(p.dm || 0) }, prof: profOf(a) });
   }
   save();
 }
@@ -287,13 +323,17 @@ const CAT = [
   // ['s_exemplo', 's', 'Nome do item', 990, 'Descrição curta', 'RARO'],
   // tipo: s = skin de personagem, w = skin de arma, a = acessório. Preço em centavos (990 = R$ 9,90).
   // 7º campo (opcional) = grupo de equipar: para skin de arma, o id da arma (m4, deagle, g3, fal, ak, scar). Cada grupo equipa 1 item; grupos diferentes podem ficar equipados ao mesmo tempo.
-  ['w_dragao', 'w', 'M4 Dragão Azul', 200, 'Skin exclusiva da M4: dragão de chamas azuis', 'LENDÁRIO', 'm4'],
-  ['w_dragao_de', 'w', 'Desert Eagle Dragão Azul', 200, 'Skin exclusiva da Desert Eagle: dragão de chamas azuis', 'LENDÁRIO', 'deagle'],
-  ['w_dragao_g3', 'w', 'G3 Dragão Azul', 200, 'Skin exclusiva da G3: dragão de chamas azuis', 'LENDÁRIO', 'g3'],
-  ['w_dragao_fal', 'w', 'Parafal Dragão Azul', 200, 'Skin exclusiva da Parafal: dragão de chamas azuis', 'LENDÁRIO', 'fal'],
-  ['w_dragao_awp', 'w', 'AWP Dragão Azul', 200, 'Skin exclusiva da AWP: dragão de chamas azuis', 'LENDÁRIO', 'awp'],
-  ['w_vazio_awp', 'w', 'AWP Núcleo do Vazio', 1000, 'Skin exclusiva da AWP: fumaça negra, criatura das sombras e luneta sombria', 'LENDÁRIO', 'awp'],
-  ['w_vazio_ak', 'w', 'AK-47 Núcleo do Vazio', 1000, 'Skin exclusiva da AK-47: fumaça negra e criatura das sombras orbitando a arma', 'LENDÁRIO', 'ak'],
+  ['w_dragao', 'w', 'M4 Dragão Azul', 1000, 'Skin exclusiva da M4: dragão de chamas azuis. Tiros de luz azul; abate com dragão de chamas azuis, espiral e onda de energia.', 'LENDÁRIO', 'm4'],
+  ['w_dragao_de', 'w', 'Desert Eagle Dragão Azul', 1000, 'Skin exclusiva da Desert Eagle: dragão de chamas azuis. Tiros de luz azul; abate com dragão de chamas azuis, espiral e onda de energia.', 'LENDÁRIO', 'deagle'],
+  ['w_dragao_g3', 'w', 'G3 Dragão Azul', 1000, 'Skin exclusiva da G3: dragão de chamas azuis. Tiros de luz azul; abate com dragão de chamas azuis, espiral e onda de energia.', 'LENDÁRIO', 'g3'],
+  ['w_dragao_fal', 'w', 'Parafal Dragão Azul', 1000, 'Skin exclusiva da Parafal: dragão de chamas azuis. Tiros de luz azul; abate com dragão de chamas azuis, espiral e onda de energia.', 'LENDÁRIO', 'fal'],
+  ['w_dragao_awp', 'w', 'AWP Dragão Azul', 1000, 'Skin exclusiva da AWP: dragão de chamas azuis. Tiros de luz azul; abate com dragão de chamas azuis, espiral e onda de energia.', 'LENDÁRIO', 'awp'],
+  ['w_hemo_m4', 'w', 'M4 Sede de Sangue', 1500, 'Skin exclusiva da M4: aço carmesim com veias que pulsam como um coração, sangue escorrendo e névoa vermelha saindo da arma. Tiros de luz vermelho vivo com núcleo claro; abate com jorro de sangue, garras, poça no chão e respingos na tela.', 'LENDÁRIO', 'm4'],
+  ['w_hemo_g3', 'w', 'G3 Sede de Sangue', 1500, 'Skin exclusiva da G3: aço carmesim com veias que pulsam como um coração, sangue escorrendo e névoa vermelha saindo da arma. Tiros de luz carmesim escuro com núcleo laranja; abate com jorro de sangue, garras, poça no chão e respingos na tela.', 'LENDÁRIO', 'g3'],
+  ['w_hemo_fal', 'w', 'Parafal Sede de Sangue', 1500, 'Skin exclusiva da Parafal: aço carmesim com veias que pulsam como um coração, sangue escorrendo e névoa vermelha saindo da arma. Tiros de luz rosa-sangue com núcleo branco; abate com jorro de sangue, garras, poça no chão e respingos na tela.', 'LENDÁRIO', 'fal'],
+  ['w_hemo_ak', 'w', 'AK-47 Sede de Sangue', 1500, 'Skin exclusiva da AK-47: aço carmesim com veias que pulsam como um coração, sangue escorrendo e névoa vermelha saindo da arma. Tiros de luz vermelho-fogo com núcleo dourado; abate com jorro de sangue, garras, poça no chão e respingos na tela.', 'LENDÁRIO', 'ak'],
+  ['w_vazio_awp', 'w', 'AWP Núcleo do Vazio', 1000, 'Skin exclusiva da AWP: fumaça negra, criatura das sombras e luneta sombria. Tiros de luz vermelha com núcleo roxo; abate com criatura das sombras, espiral e onda de energia.', 'LENDÁRIO', 'awp'],
+  ['w_vazio_ak', 'w', 'AK-47 Núcleo do Vazio', 1000, 'Skin exclusiva da AK-47: fumaça negra e criatura das sombras orbitando a arma. Tiros de luz vermelha com núcleo roxo; abate com criatura das sombras, espiral e onda de energia.', 'LENDÁRIO', 'ak'],
   ['s_chefe', 's', 'Terno Chefe', 500, 'Terno preto, máscara preta, óculos de chefe e boina', 'ÉPICO'],
   ['a_bolsa_brasil', 'a', 'Bolsa do Brasil', 250, 'Mochila verde e amarela com a bandeira do Brasil', 'RARO', 'bolsa'],
   ['a_bolsa_fra', 'a', 'Bolsa da França', 250, 'Mochila azul, branca e vermelha com a bandeira da França', 'RARO', 'bolsa'],
@@ -338,15 +378,41 @@ const ACH = [
   { id: 'mw25', ic: '🏅', n: 'Vencedor', d: 'Vença 25 partidas', st: 'mw', g: 25, t: 'Vencedor', f: 'louro' },
   { id: 'mv10', ic: '⭐', n: 'MVP Supremo', d: 'Seja MVP em 10 partidas', st: 'mv', g: 10, t: 'MVP Supremo', f: 'solar' },
   { id: 'mw100', ic: '👑', n: 'Campeão', d: 'Vença 100 partidas', st: 'mw', g: 100, t: 'Campeão', f: 'coroa' },
+  { id: 'awp200', ic: '🎯', n: 'Atirador de Elite', d: 'Faça 200 abates com a AWP', st: 'wk.awp', g: 200, t: 'Atirador de Elite', f: '' },
+  { id: 'k1000', ic: '☠️', n: 'Lenda do Campo', d: 'Faça 1000 abates', st: 'kl', g: 1000, t: 'Lenda', f: '' },
+  { id: 'sg100', ic: '🩸', n: 'Rei do Sangue', d: 'Faça 100 abates com as skins Sede de Sangue', st: 'sg', g: 100, t: 'Rei do Sangue', f: '' },
+  { id: 'dg100', ic: '🐉', n: 'Domador de Dragões', d: 'Faça 100 abates com as skins Dragão Azul', st: 'dg', g: 100, t: 'Domador de Dragões', f: '' },
+  { id: 'vz100', ic: '🕷️', n: 'Senhor do Vazio', d: 'Faça 100 abates com as skins Núcleo do Vazio', st: 'vz', g: 100, t: 'Senhor do Vazio', f: '' },
+  { id: 'hv150', ic: '👻', n: 'Sombra Letal', d: 'Faça 150 abates com o Vulto', st: 'hk.0', g: 150, t: 'Sombra Letal', f: '' },
+  { id: 'hc150', ic: '🏹', n: 'Caçador de Cabeças', d: 'Faça 150 abates com o Caçador', st: 'hk.3', g: 150, t: 'Caçador de Cabeças', f: '' },
+  { id: 'rk1', ic: '', n: 'Primeira Prata', d: 'Alcance a patente Prata pela primeira vez', st: 'pt', g: 1, t: 'Prata', f: '' },
+  { id: 'rk2', ic: '', n: 'Primeiro Ouro', d: 'Alcance a patente Ouro pela primeira vez', st: 'pt', g: 2, t: 'Ouro', f: '' },
+  { id: 'rk3', ic: '', n: 'Primeira Platina', d: 'Alcance a patente Platina pela primeira vez', st: 'pt', g: 3, t: 'Platina', f: '' },
+  { id: 'rk4', ic: '', n: 'Primeiro Diamante', d: 'Alcance a patente Diamante pela primeira vez', st: 'pt', g: 4, t: 'Diamante', f: '' },
+  { id: 'rk5', ic: '', n: 'Primeiro Rubi', d: 'Alcance a patente Rubi pela primeira vez', st: 'pt', g: 5, t: 'Rubi', f: '' },
+  { id: 'rk6', ic: '', n: 'Primeira Esmeralda', d: 'Alcance a patente Esmeralda pela primeira vez', st: 'pt', g: 6, t: 'Esmeralda', f: '' },
+  { id: 'rk7', ic: '', n: 'Maior Campeão', d: 'Alcance a patente Maior Campeão pela primeira vez', st: 'pt', g: 7, t: 'Maior Campeão', f: '' },
+  { id: 'lv100', ic: '', n: 'Nível 100', d: 'Alcance o nível 100 da conta', st: 'lv', g: 100, t: 'Nível 100', f: '' },
+  { id: 'ws3', ic: '', n: 'Em Chamas', d: 'Vença 5 partidas seguidas', st: 'wsb', g: 5, t: 'Em Chamas', f: '' },
+  { id: 'ws5', ic: '', n: 'Imparável', d: 'Vença 10 partidas seguidas', st: 'wsb', g: 10, t: 'Imparável', f: '' },
+  { id: 'ws10', ic: '', n: 'Invencível', d: 'Vença 20 partidas seguidas', st: 'wsb', g: 20, t: 'Invencível', f: '' },
+  { id: 'hb150', ic: '🪓', n: 'Fúria Sangrenta', d: 'Faça 150 abates com o Berserker', st: 'hk.7', g: 150, t: 'Fúria Sangrenta', f: '' },
 ];
-function acv(a, st) { const c = (a && a.ac) || {}; if (st.startsWith('wk.')) return (c.wk && c.wk[st.slice(3)]) | 0; return c[st] | 0; }
-function acAdd(a, st, n = 1) { if (!a) return; a.ac = a.ac || {}; if (st.startsWith('wk.')) { a.ac.wk = a.ac.wk || {}; const k = st.slice(3); a.ac.wk[k] = (a.ac.wk[k] | 0) + n; } else a.ac[st] = (a.ac[st] | 0) + n; }
+function acv(a, st) { const c = (a && a.ac) || {}; if (st === 'pt') return Math.max(c.pt | 0, a && a.pr !== undefined ? tierOf(a.pr) : 0); if (st === 'lv') return a ? lvOf(a).lv : 0; if (st.startsWith('wk.')) return (c.wk && c.wk[st.slice(3)]) | 0; if (/^h[kmw]\./.test(st)) return (c[st.slice(0, 2)] && c[st.slice(0, 2)][st.slice(3)]) | 0; return c[st] | 0; }
+function acAdd(a, st, n = 1) { if (!a) return; a.ac = a.ac || {}; if (st.startsWith('wk.')) { a.ac.wk = a.ac.wk || {}; const k = st.slice(3); a.ac.wk[k] = (a.ac.wk[k] | 0) + n; } else if (/^h[kmw]\./.test(st)) { const g = st.slice(0, 2); a.ac[g] = a.ac[g] || {}; const k = st.slice(3); a.ac[g][k] = (a.ac[g][k] | 0) + n; } else a.ac[st] = (a.ac[st] | 0) + n; }
 const achDone = (a, x) => acv(a, x.st) >= x.g;
+// abates por herói e por família de skin (títulos)
+function killTrack(p) {
+  const a = p && p.acct; if (!a) return;
+  acAdd(a, 'hk.' + (p.h | 0));
+  try { const w = cosOf(a).w || ''; for (const id of w.split(',')) { const c = id && CATBY.get(id); if (!c || c.g !== p.w) continue; if (id.startsWith('w_hemo')) acAdd(a, 'sg'); else if (id.startsWith('w_dragao')) acAdd(a, 'dg'); else if (id.startsWith('w_vazio')) acAdd(a, 'vz'); } } catch (e) { }
+}
 function achCheck(a) {
   const nw = []; a.an = a.an || [];
   for (const x of ACH) if (achDone(a, x) && !a.an.includes(x.id)) { a.an.push(x.id); nw.push(x); if (!a.tt && x.t) a.tt = x.id; if (!a.fm && x.f) a.fm = x.id; }
   return nw;
 }
+function heroStats(a) { const c = (a && a.ac) || {}, hk = c.hk || {}, hm = c.hm || {}, hw = c.hw || {}; const o = []; for (let i = 0; i < 10; i++) o.push([hk[i] | 0, hm[i] | 0, hw[i] | 0]); return o; }
 function achView(a) { return ACH.map(x => ({ id: x.id, ic: x.ic, n: x.n, d: x.d, g: x.g, v: Math.min(x.g, acv(a, x.st)), t: x.t, f: x.f, ok: achDone(a, x) ? 1 : 0 })); }
 function ttOf(a) { const x = a && ACH.find(i => i.id === a.tt); return x && achDone(a, x) ? x.t : ''; }
 function fmOf(a) { const x = a && ACH.find(i => i.id === a.fm); return x && x.f && achDone(a, x) ? x.f : ''; }
@@ -357,6 +423,8 @@ function cosOf(a) {
   const al = g('a').filter(x => !x.startsWith('a_pf_')); if (inv.includes('a_verificado') && !al.includes('a_verificado')) al.push('a_verificado');
   const o = { s: g('s')[0] || '', w: g('w').join(','), a: al.join(',') };
   if (inv.includes('bp1')) o.b = 1;
+  const wk = (a.ac && a.ac.wk) || {}, wt = {}; for (const k of Object.keys(wk)) { const n = wk[k] | 0, t = n >= 1000 ? 3 : n >= 500 ? 2 : n >= 100 ? 1 : 0; if (t) wt[k] = t; }
+  if (Object.keys(wt).length) o.wt = wt;
   return o;
 }
 function grant(a, item) {
@@ -383,6 +451,7 @@ const MIS_BONUS = 60;
 const BOXES = [
   { id: 'c', n: 'CAIXA COMUM', p: 100, pm: .03, t: { 'COMUM': .60, 'RARO': .30, 'ÉPICO': .09, 'LENDÁRIO': .01 } },
   { id: 'e', n: 'CAIXA ÉPICA', p: 300, pm: 1, t: { 'COMUM': .20, 'RARO': .40, 'ÉPICO': .34, 'LENDÁRIO': .06 } },
+  { id: 'x', n: 'CAIXA EXCLUSIVA', p: 600, pm: 1, ex: 0.005, t: { 'COMUM': .15, 'RARO': .35, 'ÉPICO': .39, 'LENDÁRIO': .11 } },
   { id: 'l', n: 'CAIXA LENDÁRIA', p: 800, pm: 1, t: { 'COMUM': 0, 'RARO': .08, 'ÉPICO': .62, 'LENDÁRIO': .30 } },
 ];
 // itens exclusivos das caixas: [id, tipo, nome, raridade, cor]
@@ -440,17 +509,20 @@ function msView(a) {
   const list = MIS.map(x => ({ id: x[0], n: x[1], g: x[2], c: x[3], p: m.p[x[0]] || 0, d: m.c[x[0]] ? 1 : 0 }));
   const RCOL = { 'RARO': '#3b9cff', 'ÉPICO': '#b66bff', 'LENDÁRIO': '#ffb020', 'COMUM': '#9aa6b8' };
   const inv = (a.inv || []).map(i => CATBY.get(i)).filter(c => c && ['s', 'w', 'a'].includes(c.k)).map(c => ({ id: c.id, k: c.k, n: c.n, r: c.r, col: c.col || RCOL[c.r] || '#9aa6b8', shop: BXBY.has(c.id) ? 0 : 1, g: c.g || '', exp: c.tmp ? ((a.tmp || {})[c.id] || 0) : 0, perm: c.tmp && !(a.tmp || {})[c.id] ? 1 : 0 }));
-  return { t: 'ms', coins: a.coins | 0, day: m.d, list, bonus: { c: MIS_BONUS, d: m.b ? 1 : 0, ok: MIS.every(x => (m.p[x[0]] || 0) >= x[2]) ? 1 : 0 }, boxes: BOXES.map(b => ({ id: b.id, n: b.n, p: b.p, pm: b.pm, t: b.t, np: boxPool() })), bxi: BX.map(c => ({ id: c.id, k: c.k, n: c.n, r: c.r, col: c.col })), items: inv, eq: eqView(a), next: Date.parse(m.d + 'T03:00:00Z') + 86400e3 };
+  return { t: 'ms', coins: a.coins | 0, day: m.d, list, bonus: { c: MIS_BONUS, d: m.b ? 1 : 0, ok: MIS.every(x => (m.p[x[0]] || 0) >= x[2]) ? 1 : 0 }, boxes: BOXES.map(b => ({ id: b.id, n: b.n, p: b.p, pm: b.pm, t: b.t, ex: b.ex || 0, np: boxPool() })), wk: (a.ac && a.ac.wk) || {}, bxi: BX.map(c => ({ id: c.id, k: c.k, n: c.n, r: c.r, col: c.col })), items: inv, eq: eqView(a), next: Date.parse(m.d + 'T03:00:00Z') + 86400e3 };
 }
 const pcOf = (b, q) => (b.pcx && b.pcx[q.id] !== undefined) ? b.pcx[q.id] : q.pc;
+const CAT_EX = () => CAT.filter(c => /^w_(dragao|vazio|hemo)/.test(c[0] || c.id)).map(c => c.id || c[0]);
 function boxPool() { const r = { 'COMUM': 0, 'RARO': 0, 'ÉPICO': 0, 'LENDÁRIO': 0 }; for (const c of BX) if (r[c.r] !== undefined) r[c.r]++; return r; }
 function openBox(a, bid) {
   const b = BOXES.find(x => x.id === bid); if (!b) return null;
   if ((a.coins | 0) < b.p) return null;
   a.coins -= b.p;
   let it, R = Math.random();
+  if (b.ex && R < b.ex) { const L = []; for (const id of CAT_EX()) { const c = CATBY.get(id); if (c) L.push({ id: c.id, k: c.k, n: c.n, r: 'LENDÁRIO', col: /vazio/.test(id) ? '#ff2a55' : /hemo/.test(id) ? '#ff1230' : '#2a8bff', g: c.g }); } it = L[Math.floor(Math.random() * L.length)]; }
+  else R = (R - (b.ex || 0)) / (1 - (b.ex || 0));
   const PL = {}; for (const c of BX) (PL[c.r] = PL[c.r] || []).push(c);
-  for (const tier of ['COMUM', 'RARO', 'ÉPICO', 'LENDÁRIO']) { const pr = b.t[tier] || 0; if (R < pr && PL[tier]) { it = PL[tier][Math.floor(Math.random() * PL[tier].length)]; break; } R -= pr; }
+  if (!it) for (const tier of ['COMUM', 'RARO', 'ÉPICO', 'LENDÁRIO']) { const pr = b.t[tier] || 0; if (R < pr && PL[tier]) { it = PL[tier][Math.floor(Math.random() * PL[tier].length)]; break; } R -= pr; }
   if (!it) it = (PL['COMUM'] || BX)[0];
   a.inv = a.inv || []; a.eq = a.eq || {};
   const res = { id: it.id, k: it.k, n: it.n, r: it.r, col: it.col, dup: 0, coins: 0, days: 0 };
@@ -529,11 +601,42 @@ function misMsg(ws, m) {
     }
     return out(msView(a));
   }
+  if (m.t === 'rl') return out(rlView(a));
+  if (m.t === 'rls') { const r = rlSpin(a); return out(r || Object.assign(rlView(a), { err: 'Você já girou hoje' })); }
   if (m.t === 'box') {
     const r = openBox(a, String(m.b || ''));
     if (!r) return out(Object.assign(msView(a), { err: 'Moedas insuficientes' }));
     return out(Object.assign(msView(a), { t: 'boxr', res: r }));
   }
+}
+
+
+/* ===== roleta da sorte diária ===== */
+// ordem visual dos 8 setores (sentido horário a partir do topo) + chance (soma = 100%)
+const RL = [
+  { k: 'c', v: 10, w: 30 }, { k: 'c', v: 50, w: 12 }, { k: 'c', v: 20, w: 25 }, { k: 's', w: 0.5 },
+  { k: 'c', v: 30, w: 19 }, { k: 'c', v: 100, w: 4 }, { k: 'c', v: 75, w: 7 }, { k: 'c', v: 200, w: 2.5 },
+];
+const RL_SK = ['w_camo', 'w_carvao']; // skins comuns de arma, na ordem: ganhou uma, o setor passa a ser a próxima
+const RL_SK_FALLBACK = 250; // se já tem todas as skins da roleta, o setor vira moedas
+function rlSkin(a) { const inv = a.inv || []; const id = RL_SK.find(x => !inv.includes(x)); return id ? CATBY.get(id) : null; }
+function rlLeft() { const t = Date.now() - 3 * 3600e3; return (Math.floor(t / 864e5) + 1) * 864e5 + 3 * 3600e3 - Date.now(); }
+function rlView(a) {
+  const sk = rlSkin(a), can = !(a.rl && a.rl.d === dayKey());
+  const segs = RL.map(x => x.k === 's' ? (sk ? { k: 's', id: sk.id, n: sk.n, col: sk.col || '#9aa6b8' } : { k: 'c', v: RL_SK_FALLBACK, sk: 1 }) : { k: 'c', v: x.v });
+  return { t: 'rl', coins: a.coins | 0, can: can ? 1 : 0, left: can ? 0 : rlLeft(), segs, pct: RL.map(x => x.w) };
+}
+function rlSpin(a) {
+  if (a.rl && a.rl.d === dayKey()) return null;
+  const before = rlView(a);
+  let R = Math.random() * 100, idx = 0;
+  for (let i = 0; i < RL.length; i++) { if (R < RL[i].w) { idx = i; break; } R -= RL[i].w; idx = i; }
+  a.rl = { d: dayKey() };
+  const sg = before.segs[idx]; let prize;
+  if (sg.k === 's') { grant(a, sg.id); prize = { k: 's', id: sg.id, n: sg.n }; }
+  else { a.coins = (a.coins | 0) + sg.v; prize = { k: 'c', v: sg.v }; }
+  save();
+  return Object.assign(rlView(a), { t: 'rlr', idx, prize, segs: before.segs });
 }
 
 /* ===== passe de batalha (pago, via Pix) ===== */
@@ -765,7 +868,7 @@ const num = (v, lo, hi, d = 0) => (typeof v === 'number' && isFinite(v)) ? Math.
 const vec = (a, lim) => Array.isArray(a) && a.length === 3 ? a.map(v => num(v, -lim, lim)) : null;
 
 // ===== filtro de palavrões / ofensas do chat =====
-const BAD_EXACT = new Set(('puta puto putaria putinha caralho carai caraio krl crl poha pqp fdp vsf vtnc tnc kct pnc buceta bct xoxota ppk piroca cacete cu cuzao cuzinho bunda merda bosta foda fodase foder fodido fodida fuder fuk fuck fucking fck shit bitch bastard asshole dick cock pussy cunt whore slut nigger nigga nigg faggot fag retard retarded viado viadinho veado bicha bichona sapatao traveco boiola arrombado arrombada desgracado desgracada otario otaria imbecil babaca trouxa cretino cretina retardado retardada mongol mongoloide vagabundo vagabunda vadia vagaba corno corna cornudo safado safada punheta punheteiro siririca prostituta piranha rapariga escroto escrota nojento nojenta inutil burro burra macaco macaca crioulo negao hitler nazista estuprador estupro').split(' '));
+const BAD_EXACT = new Set(('puta puto putaria putinha caralho carai caraio krl crl poha pqp fdp vsf vtnc tnc kct pnc buceta bct xoxota ppk piroca cacete cu cuzao cuzinho bunda merda bosta foda fodase foder fodido fodida fuder fuk fuck fucking fck shit bitch bastard asshole dick cock pussy cunt whore slut nigger nigga nigg faggot fag retard retarded viado viadinho veado bicha bichona sapatao traveco boiola arrombado arrombada desgracado desgracada otario otaria imbecil babaca trouxa cretino cretina retardado retardada mongol mongoloide vagabundo vagabunda vadia vagaba corno corna cornudo safado safada punheta punheteiro siririca prostituta piranha rapariga escroto escrota nojento nojenta inutil burro burra macaco macaca crioulo negao hitler nazista estuprador estupro gordo gorda gordinho gordinha gordao gordona gorducho gorducha gordura gordices obeso obesa obesidade balofo balofa baleia baleio banha magro magra magrelo magrela magricelo magricela magrinho magrinha esqueleto palito tampinha anao nanico nanica feio feia feiao feiosa horroroso horrorosa careca fat fatty fatso skinny ugly').split(' '));
 const BAD_SUB = ['caralho', 'buceta', 'filhodaputa', 'filhadaputa', 'filhodeputa', 'vaitomarnocu', 'tomanocu', 'vtnc', 'vsf', 'arrombad', 'desgracad', 'punheta', 'viadinho', 'vagabund', 'cuzao', 'fodase', 'foda-se', 'merda', 'nigger', 'nigga', 'faggot', 'sematar', 'semata', 'vasematar', 'mateseu', 'estupr', 'filhadeputa', 'putaquepariu', 'puta que pariu', 'pqp', 'fdp'];
 function normTxt(t) {
   t = String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -800,7 +903,7 @@ class Room {
     const hide = this.ranked && !this.rev && (this.phase === 'lobby' || this.phase === 'pick');
     return this.list().map(p => {
       const rk = p.acct ? tierOf(p.acct.pr) : -1, hd = hide && rk >= 7;
-      return { id: p.id, name: hd ? '?' : p.name, team: p.team, w: p.w, h: p.h | 0, ready: p.ready, k: p.k, d: p.d, c: hd ? cosOf(null) : cosOf(p.acct), rk: hd ? 8 : rk, hid: hd ? 1 : 0 };
+      return { id: p.id, name: hd ? '?' : p.name, team: p.team, w: p.w, h: p.h | 0, ready: p.ready, k: p.k, d: p.d, c: hd ? cosOf(null) : cosOf(p.acct), tt: hd ? '' : ttOf(p.acct), rk: hd ? 8 : rk, hid: hd ? 1 : 0 };
     });
   }
   sendRoster() { this.all({ t: 'roster', players: this.roster(), host: this.host, phase: this.phase, map: this.map | 0 }); }
@@ -906,7 +1009,7 @@ class Room {
     if (o) o.dm = (o.dm || 0) + Math.max(0, Math.min(raw, v.hp));
     v.hp -= amt; this.rec(v, o);
     const out = { t: 'dmg', v: v.id, k: o ? o.id : 0, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: 0, fr: 1 };
-    if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; mis(o, 'k'); if (o.acct) acAdd(o.acct, 'kl'); this.asst(v, o); o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; if ((o.h | 0) !== 4) o.uc = Math.min(100, (o.uc || 0) + 15); } }
+    if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; mis(o, 'k'); if (o.acct) { acAdd(o.acct, 'kl'); killTrack(o); } this.asst(v, o); o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; if ((o.h | 0) !== 4) o.uc = Math.min(100, (o.uc || 0) + 15); } }
     this.all(out);
     if (!v.alive) { this.sendRoster(); this.check(); if (this.phase !== 'live') return false; }
     return true;
@@ -954,7 +1057,7 @@ class Room {
     }
     if (h === 8) { // PILOTO
       if (k === 's') { for (const a of this.ag) if (a.own === p.id && a.ty === 'drone' && a.until > now) this.agDel(a); this.agAdd(p, 'drone', p.x, p.z, 8000, now); }
-      else { this.agAdd(p, 'dronen', p.x, p.z, 5000, now); for (const q of ENV()) this.send(q, { t: 'nau', d: 5 }); }
+      else { this.agAdd(p, 'dronen', p.x, p.z, 10000, now); for (const q of ENV()) this.send(q, { t: 'nau', d: 10 }); }
       return true;
     }
     if (h === 9) { // MÉDICO
@@ -1024,7 +1127,7 @@ class Room {
       if (p.rbM && p.alive && now > (p.rbU || 0)) { p.rbM = 0; p.w = p.w0 || 'm4'; this.all({ t: 'fx', id: p.id, k: 'rbx' }); this.sendAb(p); }
       if (p.rbM && !p.alive) { p.rbM = 0; p.w = p.w0 || 'm4'; this.all({ t: 'fx', id: p.id, k: 'rbx' }); this.sendAb(p); }
       if (!p.in || !p.alive) continue;
-      p.uc = Math.min(100, (p.uc || 0) + (p.rbM ? 0 : (p.h | 0) === 4 ? 100 / 70 : ((p.h | 0) === 8 || (p.h | 0) === 9) ? 100 / 60 : 1.0) * dt);
+      p.uc = Math.min(100, (p.uc || 0) + (p.rbM ? 0 : (p.h | 0) === 4 ? 100 / 70 : (p.h | 0) === 8 ? 100 / 50 : (p.h | 0) === 9 ? 100 / 60 : 1.0) * dt);
       if (p.sh > 0 && now > p.shU) { p.sh = 0; this.all({ t: 'fx', id: p.id, k: 'shx' }); }
       if (p.inv && now > p.inv) { p.inv = 0; this.all({ t: 'fx', id: p.id, k: 'invx' }); }
       if (p.fort && now > p.fort) { p.fort = 0; this.all({ t: 'fx', id: p.id, k: 'fortx' }); }
@@ -1072,7 +1175,8 @@ class Room {
     let best = null; for (const p of L) if (!best || S(p) > S(best)) best = p;
     for (const p of L) {
       const a = p.acct; if (!a) continue;
-      acAdd(a, 'mp'); if (p.team === wt) acAdd(a, 'mw'); if (best && p.id === best.id) acAdd(a, 'mv'); acAdd(a, 'as', p.as | 0);
+      acAdd(a, 'mp'); acAdd(a, 'hm.' + (p.h | 0)); a.ac = a.ac || {}; a.ac.pt = Math.max(a.ac.pt | 0, tierOf(a.pr));
+      if (p.team === wt) { a.ac.ws = (a.ac.ws | 0) + 1; if (a.ac.ws > (a.ac.wsb | 0)) a.ac.wsb = a.ac.ws; } else a.ac.ws = 0; if (p.team === wt) { acAdd(a, 'mw'); acAdd(a, 'hw.' + (p.h | 0)); } if (best && p.id === best.id) acAdd(a, 'mv'); acAdd(a, 'as', p.as | 0);
       const nw = achCheck(a); if (nw.length) this.send(p, { t: 'achnew', l: nw.map(x => ({ id: x.id, n: x.n, t: x.t, f: x.f })) });
     }
     save();
@@ -1156,7 +1260,7 @@ class Room {
         if (o) o.dm = (o.dm || 0) + Math.max(0, Math.min(raw, v.hp));
         v.hp -= amt; this.rec(v, o);
         const out = { t: 'dmg', v: v.id, k: o ? o.id : 0, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: 0, fr: 1 };
-        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; mis(o, 'k'); if (o.acct) acAdd(o.acct, 'kl'); this.asst(v, o); o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; } }
+        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; mis(o, 'k'); if (o.acct) { acAdd(o.acct, 'kl'); killTrack(o); } this.asst(v, o); o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; } }
         this.all(out);
         if (!v.alive) { this.sendRoster(); this.check(); if (this.phase !== 'live') return; }
       }
@@ -1267,7 +1371,7 @@ class Room {
         const knife = m.kn && p.kn, wp = knife ? WP.knife : WP[p.w], now = Date.now();
         if (now - p.lastHit < wp.rate * 250) { rj('cad'); break; }
         const dist = Math.hypot(v.x - p.x, v.z - p.z);
-        if (dist > (knife ? 5 : 140)) { rj('dist'); break; }
+        if (dist > (knife ? 5 : p.w === 'awp' ? 150 : 95)) { rj('dist'); break; }
         p.lastHit = now;
         let amt = knife ? wp.dmg * (now < (p.furU || 0) ? 2 : 1) : (m.hd ? wp.hd : wp.dmg);
         if (now < v.rollUntil) amt *= .3;
@@ -1278,7 +1382,7 @@ class Room {
         if ((p.h | 0) !== 4) p.uc = Math.min(100, (p.uc || 0) + raw / 2.5);
         v.hp -= amt; this.rec(v, p);
         const out = { t: 'dmg', v: v.id, k: p.id, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: knife ? 1 : 0, hd: (m.hd && !knife) ? 1 : 0 };
-        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; p.k++; mis(p, 'k'); if (now < (p.furU || 0)) this.heal(p, 30); if (p.acct) { acAdd(p.acct, 'kl'); if (m.hd && !knife) acAdd(p.acct, 'hs'); if (!knife) acAdd(p.acct, 'wk.' + p.w); } this.asst(v, p); if (m.hd && !knife) mis(p, 'hs'); p.ar = Math.min(100, p.ar + 12); if ((p.h | 0) !== 4) p.uc = Math.min(100, (p.uc || 0) + 15); out.hp = 0; out.kar = p.ar; }
+        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; p.k++; mis(p, 'k'); if (now < (p.furU || 0)) this.heal(p, 30); if (p.acct) { acAdd(p.acct, 'kl'); if (m.hd && !knife) acAdd(p.acct, 'hs'); if (!knife) acAdd(p.acct, 'wk.' + p.w); killTrack(p); } this.asst(v, p); if (m.hd && !knife) mis(p, 'hs'); p.ar = Math.min(100, p.ar + 12); if ((p.h | 0) !== 4) p.uc = Math.min(100, (p.uc || 0) + 15); out.hp = 0; out.kar = p.ar; }
         this.all(out);
         if (!v.alive) { this.sendRoster(); this.check(); }
         break;
@@ -1376,7 +1480,7 @@ function pfMsg(ws, m) {
   const t = tierOf(a.pr), inv = a.inv || [];
   out({ t: 'pf', ok: 1, self: me && me.id === a.id ? 1 : 0, isf: !!(me && (me.fr || []).includes(a.id)), name: a.name, tier: t, tn: TIERS[t][1], pr: a.pr,
     w: a.w, l: a.l, k: a.k, d: a.d, sw: a.sw, sl: a.sl, av: a.av || '', bn: a.bn || '', bio: a.bio || '',
-    tt: ttOf(a), fm: fmOf(a), ttid: a.tt || '', fmid: a.fm || '', ach: achView(a),
+    tt: ttOf(a), fm: fmOf(a), ttid: a.tt || '', fmid: a.fm || '', ach: achView(a), hs: heroStats(a), wk: (a.ac && a.ac.wk) || {},
     lvl: lvOf(a), vf: inv.includes('a_verificado') ? 1 : 0, bp: inv.includes('bp1') ? 1 : 0, cv: cvOf(a),
     ct: ctOf(a), own: (me && me.id === a.id) ? Object.keys(PF_EX).filter(k => pfHas(a, k)) : [], st: inMatch(a.id) ? 2 : (isOn(a.id) ? 1 : 0), fc: (a.fr || []).length });
 }
@@ -1502,9 +1606,9 @@ wss.on('connection', ws => {
     if (!m || typeof m.t !== 'string') return;
     if (!pl) {
       if (m.t === 'pfget' || m.t === 'pfset') { pfMsg(ws, m); return; }
-      if (['cfg', 'lb', 'tok', 'reg', 'login', 'glogin', 'prof'].includes(m.t)) { authMsg(ws, m); return; }
+      if (['cfg', 'lb', 'lbx', 'tok', 'reg', 'login', 'glogin', 'prof'].includes(m.t)) { authMsg(ws, m); return; }
       if (['shop', 'buy', 'claim', 'equip', 'rename'].includes(m.t)) { shopMsg(ws, m); return; }
-      if (['ms', 'msc', 'box', 'bp', 'bpc', 'lvr', 'lvc'].includes(m.t)) { misMsg(ws, m); return; }
+      if (['ms', 'msc', 'box', 'bp', 'bpc', 'lvr', 'lvc', 'rl', 'rls'].includes(m.t)) { misMsg(ws, m); return; }
       if (FR_T.includes(m.t)) { socMsg(ws, m); return; }
       if (m.t === 'queue') { qJoin(ws, m); return; }
       if (m.t === 'unq') { qLeave(ws); return; }
