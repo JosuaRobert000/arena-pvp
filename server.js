@@ -1128,7 +1128,7 @@ class Room {
     if (o) o.dm = (o.dm || 0) + Math.max(0, Math.min(raw, v.hp));
     v.hp -= amt; this.rec(v, o);
     const out = { t: 'dmg', v: v.id, k: o ? o.id : 0, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: 0, fr: 1 };
-    if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; mis(o, 'k'); if (o.acct) { acAdd(o.acct, 'kl'); killTrack(o); } this.asst(v, o); o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; if ((o.h | 0) !== 4) o.uc = Math.min(100, (o.uc || 0) + 15); } }
+    if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; mis(o, 'k'); if (o.acct) { acAdd(o.acct, 'kl'); killTrack(o); } this.asst(v, o); o.ar = Math.min(100, o.ar + 12); out.kar = o.ar;  } }
     this.all(out);
     if (!v.alive) { this.sendRoster(); this.check(); if (this.phase !== 'live') return false; }
     return true;
@@ -1499,10 +1499,9 @@ class Room {
         const raw = amt;
         if (v.ar > 0) { const a = Math.min(v.ar, amt * .5); v.ar -= a; amt -= a; }
         p.dm = (p.dm || 0) + Math.max(0, Math.min(raw, v.hp));
-        if ((p.h | 0) !== 4) p.uc = Math.min(100, (p.uc || 0) + raw / 2.5);
         v.hp -= amt; this.rec(v, p);
         const out = { t: 'dmg', v: v.id, k: p.id, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: knife ? 1 : 0, hd: (m.hd && !knife) ? 1 : 0 };
-        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; p.k++; mis(p, 'k'); if (now < (p.furU || 0)) this.heal(p, 30); if (p.acct) { acAdd(p.acct, 'kl'); if (m.hd && !knife) acAdd(p.acct, 'hs'); if (!knife) acAdd(p.acct, 'wk.' + p.w); killTrack(p); } this.asst(v, p); if (m.hd && !knife) mis(p, 'hs'); p.ar = Math.min(100, p.ar + 12); if ((p.h | 0) !== 4) p.uc = Math.min(100, (p.uc || 0) + 15); out.hp = 0; out.kar = p.ar; }
+        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; p.k++; mis(p, 'k'); if (now < (p.furU || 0)) this.heal(p, 30); if (p.acct) { acAdd(p.acct, 'kl'); if (m.hd && !knife) acAdd(p.acct, 'hs'); if (!knife) acAdd(p.acct, 'wk.' + p.w); killTrack(p); } this.asst(v, p); if (m.hd && !knife) mis(p, 'hs'); p.ar = Math.min(100, p.ar + 12); out.hp = 0; out.kar = p.ar; }
         this.all(out);
         if (!v.alive) { this.sendRoster(); this.check(); }
         break;
