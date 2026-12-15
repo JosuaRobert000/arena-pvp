@@ -1012,7 +1012,7 @@ function losClear(map, p, v, now) {
 // ===== BOTS DE PREENCHIMENTO (RANQUEADA) — nível DIFÍCIL =====
 // Desligar sem mexer no código: variável BOTS_OFF=1 no Render. Ajustes finos abaixo.
 const BOTS_ON = process.env.BOTS_OFF !== '1', BOT_WAIT = 20; // segundos na fila antes de completar a partida com bots
-const BOT = { fill: Math.max(1, Math.min(5, +process.env.BOT_FILL || 3)), spd: 7.0, react: 220, hit0: .45, hit1: .2, hs: .18, rng: 70, burst: [500, 900], pause: [220, 480], wps: ['m4', 'ak', 'g3', 'fal', 'deagle'] };
+const BOT = { fill: Math.max(1, Math.min(5, +process.env.BOT_FILL || 4)), spd: 7.0, react: 220, hit0: .45, hit1: .2, hs: .18, rng: 70, burst: [500, 900], pause: [220, 480], wps: ['m4', 'ak', 'g3', 'fal', 'deagle'] };
 const BOT_NAMES = ['Kaio', 'Duda', 'Ravi', 'Lara', 'Theo', 'Bia', 'Davi', 'Nina', 'Caue', 'Lia', 'Enzo', 'Maya', 'Ian', 'Cris', 'Beto', 'Pri'];
 const rnd = (a, b) => a + Math.random() * (b - a);
 class Room {
