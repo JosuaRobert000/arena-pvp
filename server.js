@@ -1012,7 +1012,7 @@ function losClear(map, p, v, now) {
 // ===== BOTS DE PREENCHIMENTO (RANQUEADA) — nível DIFÍCIL =====
 // Desligar sem mexer no código: variável BOTS_OFF=1 no Render. Ajustes finos abaixo.
 const BOTS_ON = process.env.BOTS_OFF !== '1', BOT_WAIT = 20; // segundos na fila antes de completar a partida com bots
-const BOT = { fill: 5, spd: 7.0, react: 220, hit0: .45, hit1: .2, hs: .18, rng: 70, burst: [500, 900], pause: [220, 480], wps: ['m4', 'ak', 'g3', 'fal', 'deagle'] };
+const BOT = { fill: Math.max(1, Math.min(5, +process.env.BOT_FILL || 3)), spd: 7.0, react: 220, hit0: .45, hit1: .2, hs: .18, rng: 70, burst: [500, 900], pause: [220, 480], wps: ['m4', 'ak', 'g3', 'fal', 'deagle'] };
 const BOT_NAMES = ['Kaio', 'Duda', 'Ravi', 'Lara', 'Theo', 'Bia', 'Davi', 'Nina', 'Caue', 'Lia', 'Enzo', 'Maya', 'Ian', 'Cris', 'Beto', 'Pri'];
 const rnd = (a, b) => a + Math.random() * (b - a);
 class Room {
@@ -1135,7 +1135,8 @@ class Room {
           if (s.bEnd && now >= s.nf) {
             s.nf = now + wp.rate * 1000 * 1.12;
             const ey = 1.5, tx = f.x - b.x, ty = 1.4 - ey, tz = f.z - b.z, L = Math.hypot(tx, ty, tz) || 1;
-            this.onMsg(b, { t: 'fire', o: [+b.x.toFixed(2), ey, +b.z.toFixed(2)], d: [+(tx / L).toFixed(3), +(ty / L).toFixed(3), +(tz / L).toFixed(3)] });
+            if ((s.fc = (s.fc | 0) + 1) % 2) this.onMsg(b, { t: 'fire', o: [+b.x.toFixed(2), ey, +b.z.toFixed(2)], d: [+(tx / L).toFixed(3), +(ty / L).toFixed(3), +(tz / L).toFixed(3)] });
+            else { b.lastFire = now; if (b.inv) { b.inv = 0; this.all({ t: 'fx', id: b.id, k: 'invx' }); } }
             const ph = BOT.hit0 + (BOT.hit1 - BOT.hit0) * Math.min(1, Math.max(0, (td - 15) / 45));
             if (Math.random() < ph) this.onMsg(b, { t: 'hit', tid: f.id, hd: Math.random() < BOT.hs });
           }
