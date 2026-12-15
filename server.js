@@ -260,21 +260,21 @@ function qBroadcast() { queue.forEach(q => qOut(q.ws, { t: 'q', n: queue.length 
 setInterval(() => { try { qMatch(); } catch (e) { console.error('match', e && e.stack || e); } }, 1000);
 function qMatch() {
   const dead = queue.filter(q => q.ws.readyState !== 1); dead.forEach(q => { if (queue.includes(q)) { if (q.grp) qDropGrp(q.grp, { t: 'qcancel' }); else queue.splice(queue.indexOf(q), 1); } });
-  if (queue.length < 2) return;
+  if (queue.length < (BOTS_ON ? 1 : 2)) return;
   const o = queue.reduce((x, y) => x.t0 < y.t0 ? x : y), wait = (Date.now() - o.t0) / 1000, rng = 200 + wait * 15;
   const seen = new Set(), units = [];
   queue.forEach(q => { if (q.grp) { if (seen.has(q.grp)) return; seen.add(q.grp); units.push(queue.filter(x => x.grp === q.grp)); } else units.push([q]); });
   const avgp = u => u.reduce((s, q) => s + q.acct.pr, 0) / u.length, ou = units.find(u => u.includes(o)), op = avgp(ou);
   const cu = units.filter(u => u === ou || Math.abs(avgp(u) - op) <= rng).sort((x, y) => (y === ou) - (x === ou) || Math.abs(avgp(x) - op) - Math.abs(avgp(y) - op));
   const pick = []; let tot = 0; for (const u of cu) if (tot + u.length <= MAX_PER_TEAM * 2) { pick.push(u); tot += u.length; }
-  if (tot < MAX_PER_TEAM * 2 && !(wait >= 60 && tot >= 2)) return;
+  if (tot < MAX_PER_TEAM * 2 && !(BOTS_ON ? wait >= BOT_WAIT : (wait >= 60 && tot >= 2))) return;
   const tm = [[], []]; const tsum = t => tm[t].reduce((s, q) => s + q.acct.pr, 0);
   for (const u of pick.slice().sort((x, y) => y.length - x.length)) {
     const ok = [0, 1].filter(t => tm[t].length + u.length <= MAX_PER_TEAM); if (!ok.length) continue;
     const t = ok.sort((x, y) => tm[x].length - tm[y].length || tsum(x) - tsum(y))[0]; tm[t].push(...u);
   }
-  if (!tm[0].length || !tm[1].length) { if (wait < 60) return; }
-  const cand = tm[0].concat(tm[1]); if (cand.length < 2 || !tm[0].length || !tm[1].length) return;
+  if (!BOTS_ON && (!tm[0].length || !tm[1].length)) { if (wait < 60) return; }
+  const cand = tm[0].concat(tm[1]); if (BOTS_ON ? cand.length < 1 : (cand.length < 2 || !tm[0].length || !tm[1].length)) return;
   let code; do { code = 'R' + String(1000 + Math.floor(Math.random() * 9000)); } while (rooms.has(code));
   const r = new Room(code); r.ranked = true; r.exp = new Set(cand.map(c => c.acct.id)); r.arrived = new Set(); r.pt = new Map(); tm.forEach((l, t) => l.forEach(q => r.pt.set(q.acct.id, t))); rooms.set(code, r);
   r.expT = setTimeout(() => { r.expT = null; if (r.phase === 'lobby') r.begin(); if (!r.players.size) { rooms.delete(code); } }, 25000);
@@ -1009,12 +1009,140 @@ function losClear(map, p, v, now) {
   return false;
 }
 
+// ===== BOTS DE PREENCHIMENTO (RANQUEADA) — nível DIFÍCIL =====
+// Desligar sem mexer no código: variável BOTS_OFF=1 no Render. Ajustes finos abaixo.
+const BOTS_ON = process.env.BOTS_OFF !== '1', BOT_WAIT = 20; // segundos na fila antes de completar a partida com bots
+const BOT = { fill: 5, spd: 7.0, react: 220, hit0: .45, hit1: .2, hs: .18, rng: 70, burst: [500, 900], pause: [220, 480], wps: ['m4', 'ak', 'g3', 'fal', 'deagle'] };
+const BOT_NAMES = ['Kaio', 'Duda', 'Ravi', 'Lara', 'Theo', 'Bia', 'Davi', 'Nina', 'Caue', 'Lia', 'Enzo', 'Maya', 'Ian', 'Cris', 'Beto', 'Pri'];
+const rnd = (a, b) => a + Math.random() * (b - a);
 class Room {
   constructor(code) {
     this.code = code; this.players = new Map(); this.phase = 'lobby'; this.host = null;
     this.dr = DRUMS.map(d => d.slice()); this.map = 0; this.sc = [0, 0]; this.tm = ROUND_TIME; this.rn = 0; this.timer = null; this.startT = null; this.pickT = null;
   }
   send(p, o) { if (p.ws.readyState === 1) p.ws.send(JSON.stringify(o)); }
+  // ---------- bots ----------
+  fillBots() {
+    if (!BOTS_ON || !this.ranked) return;
+    const hs = this.list().filter(q => !q.bot);
+    if (!hs.length) return;
+    let n = 0;
+    const used = new Set(this.list().map(q => q.name));
+    for (let g = 0; g < 12; g++) {
+      const c = [0, 0]; this.list().forEach(q => c[q.team]++);
+      if (c[0] >= BOT.fill && c[1] >= BOT.fill) break;
+      let nm; for (let k = 0; k < 30; k++) { nm = 'BOT ' + BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)]; if (!used.has(nm)) break; } used.add(nm);
+      const ws = { readyState: 1, bufferedAmount: 0, send() { }, close() { }, on() { }, bot: 1 };
+      const team = c[0] <= c[1] ? 0 : 1;
+      const p = this.join(ws, nm, null, team); if (!p) break;
+      p.bot = 1; p.ready = true; p.h = Math.floor(Math.random() * 10); p.w = p.h === 4 ? 'gpist' : BOT.wps[Math.floor(Math.random() * BOT.wps.length)]; p.bs = { rd: 0 }; n++;
+    }
+    if (n) this.sendRoster();
+  }
+  dropBots() { let n = 0; for (const [id, p] of [...this.players]) if (p.bot) { this.players.delete(id); n++; } return n; }
+  zoneNow() {
+    if (!this.zn) return null;
+    const el = ROUND_TIME - this.tm, j = Math.min(ZN_N, Math.floor(el / ZN_STEP)); let cx = 0, cz = 0, r = ZN_R0;
+    if (j >= 1 && this.zst) { const w = Math.max(0, Math.min(1, (el - j * ZN_STEP) / ZN_DUR)), pv = j > 1 ? this.zst[j - 2] : { x: 0, z: 0, r: ZN_R0 }, cu = this.zst[j - 1]; cx = pv.x + (cu.x - pv.x) * w; cz = pv.z + (cu.z - pv.z) * w; r = pv.r + (cu.r - pv.r) * w; }
+    return { cx, cz, r };
+  }
+  botBlk(W, x, z) {
+    if (Math.abs(x) > 54 || Math.abs(z) > 32) return true;
+    for (let i = 0; i < W.length; i++) { const w = W[i]; if (x > w[0] - .5 && x < w[1] + .5 && z > w[2] - .5 && z < w[3] + .5 && w[4] < 1.6 && w[5] > .7) return true; }
+    return false;
+  }
+  botAb(b, s, all, vis, tg, td, now) {
+    const h = b.h | 0; if (now < (s.abT || 0)) return null; s.abT = now + 350;
+    const en = all.filter(q => q.in && q.alive && q.team !== b.team), al = all.filter(q => q.in && q.alive && q.team === b.team);
+    const rdy = h !== 4 && now >= (b.cdS || 0), ult = (b.uc || 0) >= 99.5, rd = this.sc[0] + this.sc[1];
+    const ab = k => this.onMsg(b, { t: 'ab', k, x: b.x, z: b.z });
+    const aligned = q => { let da = Math.atan2(q.x - b.x, q.z - b.z) - b.yw; da = Math.abs(Math.atan2(Math.sin(da), Math.cos(da))); return da; };
+    const hurt = (r, lim) => al.filter(q => Math.hypot(q.x - b.x, q.z - b.z) <= r && q.hp < lim);
+    let ally = null;
+    if (rdy) {
+      if (h === 0 || h === 7) { if (vis && td > (h === 0 ? 20 : 14)) ab('s'); }
+      else if (h === 1) { if (vis && td < 45) ab('s'); }
+      else if (h === 2) { if (hurt(9, 115).length) ab('s'); }
+      else if (h === 3) { if (!vis && en.length) ab('s'); }
+      else if (h === 5) { if (!vis) ab('s'); }
+      else if (h === 6) { if (vis && td < 45 && aligned(tg) < .1) ab('s'); }
+      else if (h === 8) { if (vis) ab('s'); }
+      else if (h === 9) {
+        let best = null, bh = 100; for (const q of al) { if (q.id === b.id) continue; const d = Math.hypot(q.x - b.x, q.z - b.z); if (d <= 40 && q.hp < bh) { bh = q.hp; best = q; } }
+        if (best && !vis) { ally = best; if (aligned(best) < .12) ab('s'); }
+      }
+    }
+    if (ult) {
+      if (h === 0) { if (vis && td < 50) ab('u'); }
+      else if (h === 1) { if (vis && (td < 40 || b.hp < 120)) ab('u'); }
+      else if (h === 2) { if (hurt(7, 100).length >= 1 && (vis || b.hp < 100)) ab('u'); }
+      else if (h === 3) { if (en.length) ab('u'); }
+      else if (h === 4) { if (vis && !b.rbM) ab('u'); }
+      else if (h === 5) { if (vis && td < 35) ab('u'); }
+      else if (h === 6) { if (en.length) ab('u'); }
+      else if (h === 7) { if (vis && td < 30) ab('u'); }
+      else if (h === 8) { if (en.length && vis) ab('u'); }
+      else if (h === 9) { if (b.rvRd !== rd && all.some(q => q.in && !q.alive && q.team === b.team && q.dT && now - q.dT < 30000 && q.dRd === rd)) ab('u'); }
+    }
+    return ally;
+  }
+  botTick(dt) {
+    const now = Date.now(), W = WALLS[this.map | 0] || [], all = [...this.players.values()];
+    for (const b of all) {
+      if (!b.bot || !b.in || !b.alive) continue;
+      const s = b.bs; b.lastT = now;
+      if (s.rd !== this.rn) { s.rd = this.rn; s.go = now + rnd(900, 1500); s.tg = 0; s.seen = 0; s.nf = 0; s.bEnd = 0; s.pEnd = 0; s.sd = Math.random() < .5 ? 1 : -1; s.sdT = now + rnd(500, 1200); s.stk = { x: b.x, z: b.z, t: now }; s.wp = null; }
+      if (now < s.go) continue;
+      // alvo: inimigo vivo mais próximo (prefere o que está visível)
+      let tg = null, td = 1e9, vis = false;
+      for (const q of all) { if (!q.in || !q.alive || q.team === b.team) continue; const d = Math.hypot(q.x - b.x, q.z - b.z), v = d < BOT.rng && losClear(this.map, b, q, now); if ((v && !vis) || (v === vis && d < td)) { tg = q; td = d; vis = v; } }
+      if (vis) { if (s.tg !== tg.id) { s.tg = tg.id; s.seen = now; } } else { s.seen = 0; s.tg = 0; }
+      // destino
+      let gx = b.x, gz = b.z, spd = BOT.spd * (now < (b.dashU || 0) ? 2.4 : 1), face = null;
+      const zn = this.zoneNow(), outZ = zn && Math.hypot(b.x - zn.cx, b.z - zn.cz) > zn.r - 4;
+      if (outZ) { gx = zn.cx; gz = zn.cz; }
+      else if (tg && vis) {
+        face = tg;
+        if (now > s.sdT) { s.sd = -s.sd; s.sdT = now + rnd(500, 1300); }
+        const a = Math.atan2(tg.x - b.x, tg.z - b.z), fw = td > 26 ? 1 : td < 11 ? -.8 : 0, sd = s.sd * .9;
+        gx = b.x + Math.sin(a) * fw * 5 + Math.cos(a) * sd * 5; gz = b.z + Math.cos(a) * fw * 5 - Math.sin(a) * sd * 5; spd *= .85;
+      } else if (tg) { gx = tg.x; gz = tg.z; }
+      else { let e = null, ed = 1e9; for (const q of all) { if (!q.in || !q.alive || q.team === b.team) continue; const d = Math.hypot(q.x - b.x, q.z - b.z); if (d < ed) { ed = d; e = q; } } if (e) { gx = e.x; gz = e.z; } }
+      // anti-travamento: se andou quase nada em 1,2 s, escolhe um ponto aleatório por 2 s
+      if (now - s.stk.t > 1200) { if (Math.hypot(b.x - s.stk.x, b.z - s.stk.z) < .8 && !(vis && td < 30)) s.wp = { x: rnd(-48, 48), z: rnd(-28, 28), u: now + 2200 }; s.stk = { x: b.x, z: b.z, t: now }; }
+      if (s.wp) { if (now > s.wp.u) s.wp = null; else { gx = s.wp.x; gz = s.wp.z; } }
+      const dd = Math.hypot(gx - b.x, gz - b.z);
+      if (dd > .6) {
+        const base = Math.atan2(gx - b.x, gz - b.z), st = spd * dt;
+        for (const off of [0, .6, -.6, 1.2, -1.2, 1.9, -1.9, 2.6]) {
+          const o = off * (s.av || 1), a = base + o, nx = b.x + Math.sin(a) * st, nz = b.z + Math.cos(a) * st;
+          if (!this.botBlk(W, nx, nz) && !this.botBlk(W, b.x + Math.sin(a) * st * 3, b.z + Math.cos(a) * st * 3)) { b.x = nx; b.z = nz; if (off !== 0 && Math.random() < .02) s.av = -(s.av || 1); break; }
+        }
+      }
+      b.y = 0; b.kn = 0; b.cr = 0;
+      { const hh = b.hist || (b.hist = []); hh.push({ t: now, x: b.x, y: 0, z: b.z }); while (hh.length && now - hh[0].t > 320) hh.shift(); }
+      // poderes do personagem (mesmas regras dos jogadores)
+      let ally = null; try { ally = this.botAb(b, s, all, vis, tg, td, now); } catch (e) { if (now - (this.bErr || 0) > 5000) { this.bErr = now; console.error('botAb', e && e.stack || e); } }
+      // mira e tiro
+      const f = face || (tg && vis ? tg : null) || ally;
+      if (f) {
+        const want = Math.atan2(f.x - b.x, f.z - b.z); let da = want - b.yw; da = Math.atan2(Math.sin(da), Math.cos(da));
+        b.yw += Math.max(-.5, Math.min(.5, da)); b.pt = 0;
+        if (vis && now - s.seen > BOT.react && Math.abs(da) < .35) {
+          const wp = WP[b.w];
+          if (now > s.pEnd && !s.bEnd) s.bEnd = now + rnd(BOT.burst[0], BOT.burst[1]);
+          if (s.bEnd && now > s.bEnd) { s.bEnd = 0; s.pEnd = now + rnd(BOT.pause[0], BOT.pause[1]); }
+          if (s.bEnd && now >= s.nf) {
+            s.nf = now + wp.rate * 1000 * 1.12;
+            const ey = 1.5, tx = f.x - b.x, ty = 1.4 - ey, tz = f.z - b.z, L = Math.hypot(tx, ty, tz) || 1;
+            this.onMsg(b, { t: 'fire', o: [+b.x.toFixed(2), ey, +b.z.toFixed(2)], d: [+(tx / L).toFixed(3), +(ty / L).toFixed(3), +(tz / L).toFixed(3)] });
+            const ph = BOT.hit0 + (BOT.hit1 - BOT.hit0) * Math.min(1, Math.max(0, (td - 15) / 45));
+            if (Math.random() < ph) this.onMsg(b, { t: 'hit', tid: f.id, hd: Math.random() < BOT.hs });
+          }
+        }
+      }
+    }
+  }
   all(o, except) { const s = JSON.stringify(o), sn = o.t === 'snap'; for (const p of this.players.values()) if (p !== except && p.ws.readyState === 1) { if (sn && p.ws.bufferedAmount > 65536) continue; p.ws.send(s); } }
   list() { return [...this.players.values()]; }
   roster() {
@@ -1026,11 +1154,11 @@ class Room {
     });
   }
   sendRoster() { this.all({ t: 'roster', players: this.roster(), host: this.host, phase: this.phase, map: this.map | 0 }); }
-  join(ws, name, acct) {
+  join(ws, name, acct, ft) {
     const pl = this.list();
     if (pl.length >= MAX_PER_TEAM * 2) return null;
     const c = [0, 0]; pl.forEach(p => c[p.team]++);
-    const team = (this.pt && acct && this.pt.has(acct.id)) ? this.pt.get(acct.id) : (c[0] <= c[1] ? 0 : 1);
+    const team = (ft === 0 || ft === 1) ? ft : (this.pt && acct && this.pt.has(acct.id)) ? this.pt.get(acct.id) : (c[0] <= c[1] ? 0 : 1);
     if (c[team] >= MAX_PER_TEAM) return null;
     const used = new Set(pl.filter(p => p.team === team).map(p => p.slot));
     let slot = 0; while (used.has(slot)) slot++;
@@ -1048,7 +1176,7 @@ class Room {
   leave(p) {
     leavePenalty(this, p);
     this.players.delete(p.id);
-    if (!this.players.size) { this.stop(); rooms.delete(this.code); return; }
+    if (!this.list().some(q => !q.bot)) { this.dropBots(); this.stop(); rooms.delete(this.code); return; }
     if (this.host === p.id) this.host = this.list()[0].id;
     this.sendRoster();
     const c = [0, 0]; this.list().forEach(q => c[q.team]++);
@@ -1065,10 +1193,11 @@ class Room {
   }
   begin() {
     if (this.phase !== 'lobby' || this.closed) return;
+    this.fillBots();
     const c = [0, 0]; this.list().forEach(p => c[p.team]++);
     if (!c[0] || !c[1]) { const h = this.players.get(this.host); if (h) this.send(h, { t: 'wait', msg: 'Precisa de ao menos 1 jogador em cada equipe' }); return; }
     this.phase = 'pick';
-    this.list().forEach(p => { p.ready = false; });
+    this.list().forEach(p => { p.ready = !!p.bot; });
     this.all({ t: 'pickstart' });
     this.sendRoster();
     clearTimeout(this.pickT);
@@ -1322,7 +1451,7 @@ class Room {
     } else this.timer = setTimeout(() => this.startRound(), BETWEEN);
   }
   resetToLobby(msg) {
-    this.stop(); this.phase = 'lobby'; this.sc = [0, 0]; this.rev = false; this.rbReset();
+    this.stop(); this.dropBots(); this.phase = 'lobby'; this.sc = [0, 0]; this.rev = false; this.rbReset();
     this.list().forEach(p => { p.ready = false; p.in = false; p.alive = false; p.k = 0; p.d = 0; p.as = 0; });
     this.all({ t: 'lobby', msg: msg || '' });
     this.sendRoster();
@@ -1337,6 +1466,8 @@ class Room {
     { const nw = Date.now(); let gh = 0;
       for (const p of this.players.values()) if (p.in && p.alive && nw - (p.lastT || nw) > 6000) { p.hp = 0; p.alive = false; p.d++; this.all({ t: 'dmg', v: p.id, k: 0, amt: 0, hp: 0, ar: 0, kn: 0, hd: 0 }); gh = 1; }
       if (gh) { this.sendRoster(); this.check(); if (this.phase !== 'live') return; } }
+    try { this.botTick(dt); } catch (e) { if (Date.now() - (this.bErr || 0) > 5000) { this.bErr = Date.now(); console.error('bots', e && e.stack || e); } }
+    if (this.phase !== 'live') return;
     const arr = [];
     for (const p of this.players.values()) if (p.in && p.alive) arr.push([p.id, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +p.yw.toFixed(3), +p.pt.toFixed(3), p.kn, p.cr | 0]);
     this.all({ t: 'snap', p: arr, tm: Math.ceil(this.tm) });
