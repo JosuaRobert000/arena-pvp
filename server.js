@@ -12,7 +12,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 
 // DOZE: dano dos chumbinhos cai com a distancia (100% ate 7 m, 30% a partir de 32 m)
 const sgFall = d => d <= 7 ? 1 : d >= 32 ? .3 : 1 - .7 * (d - 7) / 25;
-const WP = { gpist: { dmg: 20, hd: 34, rate: .075 }, rambo: { dmg: 16, hd: 26, rate: .07 }, m4: { dmg: 27, hd: 37, rate: .09 }, g3: { dmg: 30, hd: 39, rate: .13 }, ak: { dmg: 21, hd: 29, rate: .105 }, sg: { dmg: 9.9, hd: 15, rate: .9, pel: 9 }, ump: { dmg: 19, hd: 26, rate: .075 }, g18: { dmg: 13, hd: 20, rate: .055 }, fal: { dmg: 30, hd: 43, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, awp: { dmg: 130, hd: 250, rate: 1.45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
+const WP = { gpist: { dmg: 20, hd: 34, rate: .075 }, rambo: { dmg: 16, hd: 26, rate: .07 }, m4: { dmg: 27, hd: 37, rate: .09 }, g3: { dmg: 30, hd: 39, rate: .13 }, ak: { dmg: 21, hd: 29, rate: .105 }, sg: { dmg: 9.9, hd: 15, rate: .9, pel: 9 }, ump: { dmg: 19, hd: 26, rate: .075 }, g18: { dmg: 13, hd: 20, rate: .065 }, fal: { dmg: 30, hd: 43, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, awp: { dmg: 130, hd: 250, rate: 1.45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
 const DRUMS = [[-24.5, -1.5], [24.5, 1.5], [-11, -8.5], [11, 8.5], [2, -12.5], [-2, 12.5], [-26, 12], [26, -12], [10.7, -4.2], [-10.7, 4.2], [10.7, -3.2], [-10.7, 3.2], [-42.5, -14.4], [42.5, 14.4], [-9.5, -30.5], [9.5, 30.5], [-34, 5.5], [34, -5.5]]; // posicoes iniciais dos tambores (mesma ordem do cliente)
 const ROUND_TIME = 240, WINS = 5, BETWEEN = 3500, OVER_WAIT = 15000, MAX_PER_TEAM = 5;
 
@@ -1328,7 +1328,7 @@ class Room {
     if (h === 9) { // MÉDICO
       if (k === 's') {
         const t = aimT(ALL(), 45, .17); if (!t) { this.send(p, { t: 'fx', id: p.id, k: 'msg', m: 'Mire em um aliado' }); return false; }
-        this.heal(t, 45); if (t.ar < 100) { t.ar = Math.min(100, t.ar + 10); this.all({ t: 'hp', v: t.id, hp: Math.round(t.hp * 10) / 10, ar: Math.round(t.ar * 10) / 10 }); } this.hlFx(t, 1.6); this.all({ t: 'fx', id: p.id, k: 'dart', to: t.id });
+        this.heal(t, 55); if (t.ar < 100) { t.ar = Math.min(100, t.ar + 10); this.all({ t: 'hp', v: t.id, hp: Math.round(t.hp * 10) / 10, ar: Math.round(t.ar * 10) / 10 }); } this.hlFx(t, 1.6); this.all({ t: 'fx', id: p.id, k: 'dart', to: t.id });
       } else {
         const rd = this.sc[0] + this.sc[1]; let c = null;
         if (p.rvRd === rd) { this.send(p, { t: 'fx', id: p.id, k: 'msg', m: 'Reviver: só 1 uso por round' }); return false; }
@@ -1684,7 +1684,7 @@ class Room {
           if (h === 0) { p.dashU = now + 450; this.all({ t: 'fx', id: p.id, k: 'dash' }, p); }
           else if (h === 1) { p.sh = 60; p.shU = now + 6000; this.all({ t: 'fx', id: p.id, k: 'sh', d: 6 }); }
           else if (h === 2) {
-            for (const q of this.players.values()) if (q.in && q.alive && q.team === p.team && Math.hypot(q.x - p.x, q.z - p.z) <= 9) { this.heal(q, 35); if (q.ar < 100) { q.ar = Math.min(100, q.ar + 15); this.all({ t: 'hp', v: q.id, hp: Math.round(q.hp * 10) / 10, ar: Math.round(q.ar * 10) / 10 }); } this.hlFx(q, 1.6); }
+            for (const q of this.players.values()) if (q.in && q.alive && q.team === p.team && Math.hypot(q.x - p.x, q.z - p.z) <= 9) { this.heal(q, 45); if (q.ar < 100) { q.ar = Math.min(100, q.ar + 15); this.all({ t: 'hp', v: q.id, hp: Math.round(q.hp * 10) / 10, ar: Math.round(q.ar * 10) / 10 }); } this.hlFx(q, 1.6); }
             this.all({ t: 'fx', id: p.id, k: 'heal' });
           } else if (h >= 5) {
             if (!this.heroNew(p, 's', m, now)) { p.cdS = 0; this.sendAb(p); break; }
