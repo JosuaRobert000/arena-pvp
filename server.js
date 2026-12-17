@@ -49,7 +49,7 @@ const server = http.createServer((req, res) => {
   if (req.url.startsWith('/push/')) { pushRoute(req, res); return; }
   let p = decodeURIComponent(req.url.split('?')[0]);
   if (p === '/') p = '/index.html';
-  if (PWA[p]) { res.writeHead(200, { 'Content-Type': PWA[p][0], 'Cache-Control': p === '/sw.js' || p.includes('manifest') ? 'no-cache' : 'public, max-age=3600', 'Service-Worker-Allowed': '/' }); res.end(PWA[p][1]); return; }
+  if (PWA[p]) { res.writeHead(200, { 'Content-Type': PWA[p][0], 'Cache-Control': p === '/sw.js' || p.includes('manifest') ? 'no-cache' : 'public, max-age=86400', 'Service-Worker-Allowed': '/' }); res.end(PWA[p][1]); return; }
   if (FLAT && p !== '/index.html') { res.writeHead(404); res.end('404'); return; }
   const f = path.join(PUB, path.normalize(p));
   if (!f.startsWith(PUB)) { res.writeHead(403); res.end(); return; }
@@ -431,7 +431,7 @@ function killTrack(p) {
 }
 function achCheck(a) {
   const nw = []; a.an = a.an || [];
-  for (const x of ACH) if (achDone(a, x) && !a.an.includes(x.id)) { a.an.push(x.id); nw.push(x); if (!a.tt && x.t) a.tt = x.id; if (!a.fm && x.f) a.fm = x.id; }
+  for (const x of ACH) if (achDone(a, x) && !a.an.includes(x.id)) { a.an.push(x.id); nw.push(x); if (!a.tt && x.t) a.tt = x.id; if (x.f) a.fm = x.id; }
   return nw;
 }
 function heroStats(a) { const c = (a && a.ac) || {}, hk = c.hk || {}, hm = c.hm || {}, hw = c.hw || {}; const o = []; for (let i = 0; i < 10; i++) o.push([hk[i] | 0, hm[i] | 0, hw[i] | 0]); return o; }
@@ -1013,7 +1013,7 @@ function losClear(map, p, v, now) {
 // Desligar sem mexer no código: variável BOTS_OFF=1 no Render. Ajustes finos abaixo.
 const BOTS_ON = process.env.BOTS_OFF !== '1', BOT_WAIT = 20; // segundos na fila antes de completar a partida com bots
 const BOT = { fill: Math.max(1, Math.min(5, +process.env.BOT_FILL || 4)), spd: 7.0, react: 220, hit0: .45, hit1: .2, hs: .18, rng: 70, burst: [500, 900], pause: [220, 480], wps: ['m4', 'ak', 'g3', 'fal', 'deagle'] };
-const BOT_NAMES = ['Kaio', 'Duda', 'Ravi', 'Lara', 'Theo', 'Bia', 'Davi', 'Nina', 'Caue', 'Lia', 'Enzo', 'Maya', 'Ian', 'Cris', 'Beto', 'Pri'];
+const BOT_NAMES = ['PaoDeQueijo', 'TioDoZap', 'SemMira', 'ErroDeGPS', 'CalaBoca', 'Fantasma77', 'MiraDeCego', 'LagDoDia', 'ChuteNoAr', 'BatataFrita', 'VovoNinja', 'CafeComLeite', 'ZeGotinha', 'MiojoCru', 'JoaoBobo', 'MamaeMandou', 'Coxinha', 'Pastel Frito', 'Brigadeiro', 'GordinhoFit', 'DormiuNoPonto', 'WiFi Fraco', 'Ping 999', 'SemInternet', 'FaltouLuz', 'Alo Mae', 'SeguraAi', 'VoltoJaJa', 'AFK Eterno', 'Sardinha', 'Tapioca', 'Farofa', 'Pamonha', 'AcaiNoPote', 'TioDoPave', 'Pipoca Doce', 'Mirou e Errou', 'Camper Triste', 'Rei do Lag', 'Sofa Gamer', 'SoUmTirinho', 'Gelo Seco', 'Pe de Pano', 'Chaves Sumiu', 'Tiro no Pe', 'Larga a Mao', 'Raio Lento', 'Nao Me Ve', 'Se Esconde', 'Mestre Cuca', 'Ze do Caixao', 'Voo de Galinha', 'Tomei Susto', 'Corre Que Vem', 'Dono da Banca', 'Qual Meu Nome', 'Foi Sem Querer', 'Vim de Taxi', 'Sou Novato', 'Tava Dormindo'];
 const rnd = (a, b) => a + Math.random() * (b - a);
 class Room {
   constructor(code) {
@@ -1027,11 +1027,11 @@ class Room {
     const hs = this.list().filter(q => !q.bot);
     if (!hs.length) return;
     let n = 0;
-    const used = new Set(this.list().map(q => q.name));
+    const used = new Set(this.list().map(q => String(q.name).toLowerCase()));
     for (let g = 0; g < 12; g++) {
       const c = [0, 0]; this.list().forEach(q => c[q.team]++);
       if (c[0] >= BOT.fill && c[1] >= BOT.fill) break;
-      let nm; for (let k = 0; k < 30; k++) { nm = 'BOT ' + BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)]; if (!used.has(nm)) break; } used.add(nm);
+      let nm; for (let k = 0; k < 60; k++) { nm = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)]; if (!used.has(nm.toLowerCase())) break; } used.add(nm.toLowerCase());
       const ws = { readyState: 1, bufferedAmount: 0, send() { }, close() { }, on() { }, bot: 1 };
       const team = c[0] <= c[1] ? 0 : 1;
       const p = this.join(ws, nm, null, team); if (!p) break;
@@ -1731,6 +1731,7 @@ function pfMsg(ws, m) {
   const a = nm ? byName.get(nm) : me;
   if (!a) return out({ t: 'pf', ok: 0, m: nm ? 'Jogador não encontrado' : 'Entre na sua conta' });
   roll(a);
+  if (me && me.id === a.id) { try { if (achCheck(a).length) save(); } catch (e) {} }
   const t = tierOf(a.pr), inv = a.inv || [];
   out({ t: 'pf', ok: 1, self: me && me.id === a.id ? 1 : 0, isf: !!(me && (me.fr || []).includes(a.id)), name: a.name, tier: t, tn: TIERS[t][1], pr: a.pr,
     w: a.w, l: a.l, k: a.k, d: a.d, sw: a.sw, sl: a.sl, av: a.av || '', bn: a.bn || '', bio: a.bio || '',
