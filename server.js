@@ -366,10 +366,19 @@ const CAT = [
   ['w_kn_h1', 'w', 'Garra Sede de Sangue', 1500, 'Skin exclusiva da faca Garra: lâmina carmesim com veias que pulsam como um coração, sangue escorrendo e névoa vermelha. Abate com a faca: jorro de sangue, garras e poça no chão.', 'LENDÁRIO', 'knife'],
   ['w_kn_h2', 'w', 'Tática Sede de Sangue', 1500, 'Skin exclusiva da faca Tática: lâmina carmesim com veias que pulsam como um coração, sangue escorrendo e névoa vermelha. Abate com a faca: jorro de sangue, garras e poça no chão.', 'LENDÁRIO', 'knife'],
   ['w_kn_h3', 'w', 'Adaga Sede de Sangue', 1500, 'Skin exclusiva da Adaga: lâmina carmesim com veias que pulsam como um coração, sangue escorrendo e névoa vermelha. Abate com a faca: jorro de sangue, garras e poça no chão.', 'LENDÁRIO', 'knife'],
+  ['w_lotus_awp', 'w', 'AWP Flor de Lótus', 1500, 'Skin exclusiva da AWP: aço rosa-pétala com detalhes dourados, flores de lótus e pétalas flutuando em volta da arma. Tiros de luz rosa com núcleo dourado; abate com um lótus gigante desabrochando, chuva de pétalas e espiral dourada.', 'LENDÁRIO', 'awp'],
+  ['w_lotus_ak', 'w', 'AK-47 Flor de Lótus', 1500, 'Skin exclusiva da AK-47: aço rosa-pétala com detalhes dourados, flores de lótus e pétalas flutuando em volta da arma. Tiros de luz rosa com núcleo dourado; abate com um lótus gigante desabrochando, chuva de pétalas e espiral dourada.', 'LENDÁRIO', 'ak'],
+  ['w_lotus_g18', 'w', 'G18 Flor de Lótus', 1500, 'Skin exclusiva da G18: aço rosa-pétala com detalhes dourados, flores de lótus e pétalas flutuando em volta da arma. Tiros de luz rosa com núcleo dourado; abate com um lótus gigante desabrochando, chuva de pétalas e espiral dourada.', 'LENDÁRIO', 'g18'],
+  ['w_lotus_de', 'w', 'Desert Eagle Flor de Lótus', 1500, 'Skin exclusiva da Desert Eagle: aço rosa-pétala com detalhes dourados, flores de lótus e pétalas flutuando em volta da arma. Tiros de luz rosa com núcleo dourado; abate com um lótus gigante desabrochando, chuva de pétalas e espiral dourada.', 'LENDÁRIO', 'deagle'],
+  ['w_lotus_m4', 'w', 'M4 Flor de Lótus', 1500, 'Skin exclusiva da M4: aço rosa-pétala com detalhes dourados, flores de lótus e pétalas flutuando em volta da arma. Tiros de luz rosa com núcleo dourado; abate com um lótus gigante desabrochando, chuva de pétalas e espiral dourada.', 'LENDÁRIO', 'm4'],
+  ['w_lotus_sg', 'w', 'DOZE Flor de Lótus', 1500, 'Skin exclusiva da DOZE: aço rosa-pétala com detalhes dourados, flores de lótus e pétalas flutuando em volta da arma. Tiros de luz rosa com núcleo dourado; abate com um lótus gigante desabrochando, chuva de pétalas e espiral dourada.', 'LENDÁRIO', 'sg'],
+  ['w_lotus_ump', 'w', 'UMP Flor de Lótus', 1500, 'Skin exclusiva da UMP: aço rosa-pétala com detalhes dourados, flores de lótus e pétalas flutuando em volta da arma. Tiros de luz rosa com núcleo dourado; abate com um lótus gigante desabrochando, chuva de pétalas e espiral dourada.', 'LENDÁRIO', 'ump'],
+  ['w_kn_l1', 'w', 'Garra Flor de Lótus', 1500, 'Skin exclusiva da faca Garra: lâmina rosa-pérola com cabo dourado, flores de lótus e pétalas flutuando em volta. Abate com a faca: lótus gigante desabrochando e chuva de pétalas.', 'LENDÁRIO', 'knife'],
+  ['w_kn_l3', 'w', 'Adaga Flor de Lótus', 1500, 'Skin exclusiva da Adaga: lâmina rosa-pérola com cabo dourado, flores de lótus e pétalas flutuando em volta. Abate com a faca: lótus gigante desabrochando e chuva de pétalas.', 'LENDÁRIO', 'knife'],
   ['nick1', 'n', 'Troca de Nick', 3000, 'Mude o nome da sua conta. Vale 1 troca: depois de pago, digite o novo nome aqui na loja', 'ÉPICO'],
 ].map(x => ({ id: x[0], k: x[1], n: x[2], p: x[3], d: x[4], r: x[5], g: x[6] || '' }));
 CAT.forEach(c => { if (/^a_(espada|aguia|pe_fogo|colete|balas)$/.test(c.id)) c.nw = 1; });
-const SKC = { s_vazio: '#9b3dff', s_sangue: '#ff1230', s_forcas: '#4a5a6a', s_sniper: '#6b8a3a', s_polar: '#8fd0ff', s_samurai: '#ff2fd0', s_ninja: '#d01428', s_astro: '#e6ebf5', s_esqueleto: '#e8e2cc' };
+const SKC = { s_vazio: '#9b3dff', s_sangue: '#ff1230', s_forcas: '#4a5a6a', s_sniper: '#6b8a3a', s_polar: '#8fd0ff', s_samurai: '#ff2fd0', s_ninja: '#d01428', s_astro: '#e6ebf5', s_esqueleto: '#e8e2cc', w_lotus_awp: '#ff7ab8', w_lotus_ak: '#ff7ab8', w_lotus_g18: '#ff7ab8', w_lotus_de: '#ff7ab8', w_lotus_m4: '#ff7ab8', w_lotus_sg: '#ff7ab8', w_lotus_ump: '#ff7ab8', w_kn_l1: '#ff7ab8', w_kn_l3: '#ff7ab8' };
 CAT.forEach(c => { if (SKC[c.id]) c.col = SKC[c.id]; });
 const CATBY = new Map(CAT.map(c => [c.id, c]));
 // facas gratuitas (todas as contas): escolha no inventário, aba ARMAS
@@ -1204,7 +1213,7 @@ class Room {
     this.all({ t: 'pickstart' });
     this.sendRoster();
     clearTimeout(this.pickT);
-    this.pickT = setTimeout(() => { this.pickT = null; if (this.phase === 'pick') this.startMatch(); }, 12000);
+    this.pickT = setTimeout(() => { this.pickT = null; if (this.phase === 'pick') this.startMatch(); }, 25000);
   }
   startMatch() {
     clearTimeout(this.pickT); this.pickT = null;
