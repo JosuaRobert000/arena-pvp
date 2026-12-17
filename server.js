@@ -12,7 +12,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 
 // DOZE: dano dos chumbinhos cai com a distancia (100% ate 7 m, 30% a partir de 32 m)
 const sgFall = d => d <= 7 ? 1 : d >= 32 ? .3 : 1 - .7 * (d - 7) / 25;
-const WP = { gpist: { dmg: 20, hd: 34, rate: .075 }, rambo: { dmg: 16, hd: 26, rate: .07 }, m4: { dmg: 27, hd: 37, rate: .09 }, g3: { dmg: 30, hd: 39, rate: .13 }, ak: { dmg: 21, hd: 29, rate: .105 }, sg: { dmg: 9.9, hd: 15, rate: .9, pel: 9 }, ump: { dmg: 19, hd: 26, rate: .075 }, g18: { dmg: 13, hd: 20, rate: .065 }, fal: { dmg: 30, hd: 43, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, awp: { dmg: 130, hd: 250, rate: 1.45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
+const WP = { gpist: { dmg: 20, hd: 34, rate: .075 }, rambo: { dmg: 16, hd: 26, rate: .07 }, m4: { dmg: 27, hd: 37, rate: .09 }, g3: { dmg: 30, hd: 39, rate: .13 }, ak: { dmg: 21, hd: 29, rate: .105 }, sg: { dmg: 9.9, hd: 15, rate: .9, pel: 9 }, ump: { dmg: 19, hd: 26, rate: .075 }, g18: { dmg: 13, hd: 20, rate: .075 }, fal: { dmg: 30, hd: 43, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, awp: { dmg: 130, hd: 250, rate: 1.45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
 const DRUMS = [[-24.5, -1.5], [24.5, 1.5], [-11, -8.5], [11, 8.5], [2, -12.5], [-2, 12.5], [-26, 12], [26, -12], [10.7, -4.2], [-10.7, 4.2], [10.7, -3.2], [-10.7, 3.2], [-42.5, -14.4], [42.5, 14.4], [-9.5, -30.5], [9.5, 30.5], [-34, 5.5], [34, -5.5]]; // posicoes iniciais dos tambores (mesma ordem do cliente)
 const ROUND_TIME = 240, WINS = 5, BETWEEN = 3500, OVER_WAIT = 15000, MAX_PER_TEAM = 5;
 
@@ -1614,6 +1614,7 @@ class Room {
         if (this.phase !== 'live' || !p.in || !p.alive) break;
         const now = Date.now(), dt = Math.max(.02, Math.min(.25, (now - p.lastT) / 1000)); p.lastT = now;
         let x = num(m.x, -70, 70, p.x), z = num(m.z, -50, 50, p.z);
+        if ((this.map | 0) === 0) { x = Math.max(-54, Math.min(54, x)); z = Math.max(-32.6, Math.min(32.6, z)); }
         const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), mx = (now < (p.dashU || 0) ? 34 : 14) * dt + .6;
         if (d > mx) { x = p.x + dx / d * mx; z = p.z + dz / d * mx; }
         p.x = x; p.z = z; p.y = num(m.y, 0, 10, 0); { const hh = p.hist || (p.hist = []); hh.push({ t: now, x, y: p.y, z }); while (hh.length && now - hh[0].t > 320) hh.shift(); } p.yw = num(m.yaw, -10, 10); p.pt = num(m.pt, -1.6, 1.6); p.kn = m.kn ? 1 : 0; p.cr = (m.cr | 0) & 15;
