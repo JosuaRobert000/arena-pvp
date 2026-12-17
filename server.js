@@ -348,7 +348,6 @@ const CAT = [
   ['a_coroa_gira', 'a', 'Coroa Giratória', 250, 'Coroa dourada com joias que gira sobre a cabeça', 'RARO'],
   ['a_espada', 'a', 'Espada nas Costas', 950, 'Espada de aço embainhada nas costas do seu soldado, com guarda e cabo dourados', 'LENDÁRIO', 'bolsa'],
   ['a_aguia', 'a', 'Águia no Ombro', 950, 'Uma águia que bate as asas e plaina ao lado do seu ombro o tempo todo', 'LENDÁRIO', 'efx'],
-  ['a_colete', 'a', 'Colete Tático', 950, 'Colete verde-oliva com bolsos de munição e alças reforçadas', 'LENDÁRIO', 'col'],
   ['a_balas', 'a', 'Cinturão de Balas', 950, 'Cinturão de couro cheio de balas douradas na cintura', 'LENDÁRIO', 'cin'],
   ['a_pf_av_verificado', 'a', 'Avatar Verificado', 1000, 'Exclusivo: avatar dourado "Verificado" para o seu perfil (escolha em PERFIL → EDITAR)', 'LENDÁRIO'],
   ['a_pf_bn_verificado', 'a', 'Banner Verificado', 1000, 'Exclusivo: banner dourado "Verificado" para o seu perfil (escolha em PERFIL → EDITAR)', 'LENDÁRIO'],
@@ -375,10 +374,14 @@ const CAT = [
   ['w_lotus_ump', 'w', 'UMP Flor de Lótus', 1500, 'Skin exclusiva da UMP: aço rosa-pétala com detalhes dourados, flores de lótus e pétalas flutuando em volta da arma. Tiros de luz rosa com núcleo dourado; abate com um lótus gigante desabrochando, chuva de pétalas e espiral dourada.', 'LENDÁRIO', 'ump'],
   ['w_kn_l1', 'w', 'Garra Flor de Lótus', 1500, 'Skin exclusiva da faca Garra: lâmina rosa-pérola com cabo dourado, flores de lótus e pétalas flutuando em volta. Abate com a faca: lótus gigante desabrochando e chuva de pétalas.', 'LENDÁRIO', 'knife'],
   ['w_kn_l3', 'w', 'Adaga Flor de Lótus', 1500, 'Skin exclusiva da Adaga: lâmina rosa-pérola com cabo dourado, flores de lótus e pétalas flutuando em volta. Abate com a faca: lótus gigante desabrochando e chuva de pétalas.', 'LENDÁRIO', 'knife'],
+  ['s_fem_rubi', 's', 'Agente Rubi', 1000, 'Skin feminina: traje preto acetinado com listras rubi, cabelo escuro em rabo de cavalo com laço vermelho, saia, cinto e broche de rubi brilhando, brincos e pétalas de rosa caindo ao redor', 'ÉPICO'],
+  ['s_fem_valk', 's', 'Valquíria Dourada', 1000, 'Skin feminina: armadura branca com ouro, cabelo loiro longo, tiara alada, saia de placas, asas de penas, auréola brilhando sobre a cabeça e partículas douradas', 'LENDÁRIO'],
+  ['a_flores', 'a', 'Coroa de Flores', 500, 'Coroa de flores cor-de-rosa e lilás com folhas, e pétalas que caem devagar ao redor da cabeça', 'RARO', 'cab'],
+  ['a_borboletas', 'a', 'Borboletas Encantadas', 700, 'Quatro borboletas coloridas que voam em volta de você, batendo as asas', 'ÉPICO', 'efx'],
   ['nick1', 'n', 'Troca de Nick', 3000, 'Mude o nome da sua conta. Vale 1 troca: depois de pago, digite o novo nome aqui na loja', 'ÉPICO'],
 ].map(x => ({ id: x[0], k: x[1], n: x[2], p: x[3], d: x[4], r: x[5], g: x[6] || '' }));
 CAT.forEach(c => { if (/^a_(espada|aguia|pe_fogo|colete|balas)$/.test(c.id)) c.nw = 1; });
-const SKC = { s_vazio: '#9b3dff', s_sangue: '#ff1230', s_forcas: '#4a5a6a', s_sniper: '#6b8a3a', s_polar: '#8fd0ff', s_samurai: '#ff2fd0', s_ninja: '#d01428', s_astro: '#e6ebf5', s_esqueleto: '#e8e2cc', w_lotus_awp: '#ff7ab8', w_lotus_ak: '#ff7ab8', w_lotus_g18: '#ff7ab8', w_lotus_de: '#ff7ab8', w_lotus_m4: '#ff7ab8', w_lotus_sg: '#ff7ab8', w_lotus_ump: '#ff7ab8', w_kn_l1: '#ff7ab8', w_kn_l3: '#ff7ab8' };
+const SKC = { s_vazio: '#9b3dff', s_sangue: '#ff1230', s_forcas: '#4a5a6a', s_sniper: '#6b8a3a', s_polar: '#8fd0ff', s_samurai: '#ff2fd0', s_ninja: '#d01428', s_astro: '#e6ebf5', s_esqueleto: '#e8e2cc', s_fem_rubi: '#e0243a', s_fem_valk: '#f2c75a', a_flores: '#ff8ac8', a_borboletas: '#7fd8ff', w_lotus_awp: '#ff7ab8', w_lotus_ak: '#ff7ab8', w_lotus_g18: '#ff7ab8', w_lotus_de: '#ff7ab8', w_lotus_m4: '#ff7ab8', w_lotus_sg: '#ff7ab8', w_lotus_ump: '#ff7ab8', w_kn_l1: '#ff7ab8', w_kn_l3: '#ff7ab8' };
 CAT.forEach(c => { if (SKC[c.id]) c.col = SKC[c.id]; });
 const CATBY = new Map(CAT.map(c => [c.id, c]));
 // facas gratuitas (todas as contas): escolha no inventário, aba ARMAS
@@ -528,6 +531,7 @@ const ACCN = [
   ['a_morcegos', 'Morcegos em Volta', 'RARO', '#7a2bd0', 'efx'],
   ['a_ombreiras', 'Ombreiras de Armadura', 'ÉPICO', '#aab4c4', 'omb'],
   ['a_nuvem', 'Nuvem de Tempestade', 'ÉPICO', '#5a6a8a', 'cab'],
+  ['a_colete', 'Colete Tático', 'LENDÁRIO', '#6b8a3a', 'col'],
 ].map(x => ({ id: x[0], k: 'a', n: x[1], p: 0, d: 'Acessório', r: x[2], g: x[4], col: x[3], tmp: false, nw: 1 }));
 ACCN.forEach(c => CATBY.set(c.id, c));
 LVI.forEach(c => CATBY.set(c.id, c));
@@ -641,7 +645,7 @@ function openBox(a, bid) {
 /* ===== recompensas de nível da conta (2 a 100): moedas todo nível + itens em marcos ===== */
 const LVSP = {
   10: { i: 'a_aureola', d: 3 }, 15: { i: 'a_pf_bn_soldado' }, 20: { i: 'a_chifres', d: 7 }, 25: { i: 'a_cartola', d: 3 },
-  30: { i: ['w_sangue', 'a_nuvem'], c: 150 }, 35: { i: 'a_orbitas', d: 3 }, 40: { i: ['a_aureola', 'a_foguete', 's_astro'], c: 100 }, 50: { i: ['a_pf_bn_arena', 'a_pf_av_alvo'], c: 450 },
+  30: { i: ['w_sangue', 'a_nuvem', 'a_colete'], c: 150 }, 35: { i: 'a_orbitas', d: 3 }, 40: { i: ['a_aureola', 'a_foguete', 's_astro'], c: 100 }, 50: { i: ['a_pf_bn_arena', 'a_pf_av_alvo'], c: 450 },
   55: { i: 'a_chifres' }, 60: { i: 'w_ouro', c: 450 }, 65: { i: 'a_cartola' }, 70: { i: 'a_orbitas', c: 450 }, 80: { c: 450 },
   90: { i: 'w_roxo', c: 450 }, 100: { i: ['a_pf_bn_nv100', 'a_pf_av_nv100'], c: 450 },
 };
@@ -705,10 +709,11 @@ function misMsg(ws, m) {
 /* ===== roleta da sorte diária ===== */
 // ordem visual dos 8 setores (sentido horário a partir do topo) + chance (soma = 100%)
 const RL = [
-  { k: 'c', v: 10, w: 30 }, { k: 'c', v: 50, w: 12 }, { k: 'c', v: 20, w: 25 }, { k: 's', w: 0.5 },
-  { k: 'c', v: 30, w: 19 }, { k: 'c', v: 100, w: 4 }, { k: 'c', v: 75, w: 7 }, { k: 'c', v: 200, w: 2.5 },
+  { k: 'c', v: 10, w: 28 }, { k: 'c', v: 50, w: 12 }, { k: 'c', v: 20, w: 25 }, { k: 's', w: 0.5 },
+  { k: 'c', v: 30, w: 19 }, { k: 'a', id: 'a_bruxa', w: 1.5 }, { k: 'c', v: 100, w: 4 }, { k: 'c', v: 75, w: 7 },
+  { k: 'a', id: 'a_bp_espinhos', w: 0.5 }, { k: 'c', v: 200, w: 2.5 },
 ];
-const RL_AC_FALLBACK = 100; // se já tem a Mochila Foguete, o setor vira moedas
+const RL_AC_FALLBACK = 100; // se já tem o acessório do setor (Chapéu de Bruxa / Coroa de Espinhos), o setor vira moedas
 const RL_SK = ['w_camo', 'w_carvao']; // skins comuns de arma, na ordem: ganhou uma, o setor passa a ser a próxima
 const RL_SK_FALLBACK = 250; // se já tem todas as skins da roleta, o setor vira moedas
 function rlSkin(a) { const inv = a.inv || []; const id = RL_SK.find(x => !inv.includes(x)); return id ? CATBY.get(id) : null; }
@@ -1529,6 +1534,15 @@ class Room {
     }
   }
   onMsg(p, m) {
+    if (m.t === 'ab' && (m.k === 's' || m.k === 'u')) {
+      const cd0 = p.cdS || 0, uc0 = p.uc || 0;
+      this.onMsg0(p, m);
+      if (m.k === 's' ? (p.cdS || 0) > cd0 + 300 : (p.uc || 0) < uc0 - 30) this.all({ t: 'abu', id: p.id, k: m.k, h: p.h | 0 }, p);
+      return;
+    }
+    return this.onMsg0(p, m);
+  }
+  onMsg0(p, m) {
     switch (m.t) {
       case 'team': {
         const nt = m.team === 1 ? 1 : 0;
