@@ -10,7 +10,9 @@ const FLAT = !fs.existsSync(path.join(__dirname, 'public'));
 const PUB = FLAT ? __dirname : path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
 
-const WP = { gpist: { dmg: 20, hd: 34, rate: .075 }, rambo: { dmg: 16, hd: 26, rate: .07 }, m4: { dmg: 21, hd: 33, rate: .09 }, g3: { dmg: 30, hd: 50, rate: .13 }, ak: { dmg: 27, hd: 54, rate: .105 }, fal: { dmg: 34, hd: 56, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, awp: { dmg: 130, hd: 250, rate: 1.45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
+// DOZE: dano dos chumbinhos cai com a distancia (100% ate 7 m, 30% a partir de 32 m)
+const sgFall = d => d <= 7 ? 1 : d >= 32 ? .3 : 1 - .7 * (d - 7) / 25;
+const WP = { gpist: { dmg: 20, hd: 34, rate: .075 }, rambo: { dmg: 16, hd: 26, rate: .07 }, m4: { dmg: 27, hd: 37, rate: .09 }, g3: { dmg: 30, hd: 39, rate: .13 }, ak: { dmg: 21, hd: 29, rate: .105 }, sg: { dmg: 9.9, hd: 15, rate: .9, pel: 9 }, ump: { dmg: 19, hd: 26, rate: .075 }, g18: { dmg: 13, hd: 20, rate: .055 }, fal: { dmg: 30, hd: 43, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, awp: { dmg: 130, hd: 250, rate: 1.45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
 const DRUMS = [[-24.5, -1.5], [24.5, 1.5], [-11, -8.5], [11, 8.5], [2, -12.5], [-2, 12.5], [-26, 12], [26, -12], [10.7, -4.2], [-10.7, 4.2], [10.7, -3.2], [-10.7, 3.2], [-42.5, -14.4], [42.5, 14.4], [-9.5, -30.5], [9.5, 30.5], [-34, 5.5], [34, -5.5]]; // posicoes iniciais dos tambores (mesma ordem do cliente)
 const ROUND_TIME = 240, WINS = 5, BETWEEN = 3500, OVER_WAIT = 15000, MAX_PER_TEAM = 5;
 
@@ -1223,7 +1225,7 @@ class Room {
       p.in = p.ready;
       if (!p.in) continue;
       p.alive = true; p.hp = 160; p.ar = (p.h | 0) === 1 ? 100 : 80; p.kn = 0; p.lastT = Date.now();
-      if (p.rbM) { p.rbM = 0; p.w = p.w0 || 'm4'; } p.sh = 0; p.shU = 0; p.fort = 0; p.inv = 0; p.cdS = 0; p.uc = (p.h | 0) === 4 ? 0 : 30; p.dashU = 0; p.regT = 0;
+      if (p.rbM) { p.rbM = 0; p.w = p.w0 || 'm4'; } if (p.w1) p.w = p.w1; p.sh = 0; p.shU = 0; p.fort = 0; p.inv = 0; p.cdS = 0; p.uc = (p.h | 0) === 4 ? 0 : 30; p.dashU = 0; p.regT = 0;
       { const sx = this.map === 1 ? 37 : this.map === 2 ? 40 : 51; p.x = p.team ? sx : -sx; } p.z = -16 + p.slot * 8; p.y = 0; p.yw = p.team ? -Math.PI / 2 : Math.PI / 2; p.pt = .1;
       sp[p.id] = { x: p.x, z: p.z, yw: p.yw };
     }
@@ -1557,10 +1559,18 @@ class Room {
       }
       case 'ready': {
         if (this.phase !== 'lobby') {
-          p.h = Math.max(0, Math.min(9, m.h | 0)); p.w = WP[m.w] && m.w !== 'knife' && m.w !== 'rambo' && (m.w !== 'gpist' || p.h === 4) ? m.w : 'm4'; p.ready = true; p.rbM = 0; this.sendRoster();
+          p.h = Math.max(0, Math.min(9, m.h | 0)); p.w = WP[m.w] && m.w !== 'knife' && m.w !== 'rambo' && (m.w !== 'gpist' || p.h === 4) ? m.w : 'm4'; p.w1 = p.w; { const ok = id => WP[id] && id !== 'knife' && id !== 'rambo' && (id !== 'gpist' || p.h === 4); p.w2 = ok(m.w2) ? m.w2 : p.w; const pis = id => id === 'deagle' || id === 'g18' || id === 'gpist'; if (p.w1 === 'awp' && !pis(p.w2) && p.w2 !== 'awp') p.w2 = 'deagle'; else if (p.w2 === 'awp' && !pis(p.w1) && p.w1 !== 'awp') p.w = p.w1 = 'deagle'; } p.ready = true; p.rbM = 0; this.sendRoster();
           if (this.phase === 'pick') this.tryStart();
           else this.send(p, { t: 'wait', msg: 'Aguardando a próxima rodada' });
         }
+        break;
+      }
+      case 'sw': { // troca entre arma 1 e arma 2 (a faca continua separada, via 'kn' no 'st')
+        if (this.phase !== 'live' || !p.in || !p.alive || p.rbM) break;
+        const now = Date.now(); if (now - (p.lastSw || 0) < 250) break; p.lastSw = now;
+        const nw = (m.s | 0) === 1 ? p.w2 : (p.w1 || p.w);
+        if (!nw || nw === p.w || !WP[nw]) break;
+        p.w = nw; this.all({ t: 'sw', id: p.id, w: nw }, p);
         break;
       }
       case 'dm': {
@@ -1622,10 +1632,13 @@ class Room {
         const knife = m.kn && p.kn, wp = knife ? WP.knife : WP[p.w], now = Date.now();
         if (now - p.lastHit < wp.rate * 250) { rj('cad'); break; }
         const dist = Math.hypot(v.x - p.x, v.z - p.z);
-        if (dist > (knife ? 5 : p.w === 'awp' ? 150 : 95)) { rj('dist'); break; }
+        if (dist > (knife ? 5 : p.w === 'awp' ? 150 : p.w === 'sg' ? 48 : 95)) { rj('dist'); break; }
         if (!losClear(this.map, p, v, now)) { rj('parede'); break; }
         p.lastHit = now;
-        let amt = knife ? wp.dmg * (now < (p.furU || 0) ? 2 : 1) : (m.hd ? wp.hd : wp.dmg);
+        let amt;
+        if (knife) amt = wp.dmg * (now < (p.furU || 0) ? 2 : 1);
+        else if (wp.pel) { const n = Math.max(1, Math.min(wp.pel, m.n | 0 || 1)), nh = Math.max(0, Math.min(n, m.nh | 0)); m.hd = nh > 0 ? 1 : 0; amt = ((n - nh) * wp.dmg + nh * wp.hd) * sgFall(dist); }
+        else amt = m.hd ? wp.hd : wp.dmg;
         if (now < v.rollUntil) amt *= .3;
         amt = this.mod(v, amt, now);
         const raw = amt;
