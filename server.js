@@ -1202,6 +1202,12 @@ class Room {
     if (this.phase === 'pick') this.tryStart();
   }
   stop() { clearTimeout(this.timer); clearTimeout(this.startT); clearTimeout(this.pickT); }
+  syncW(p, m) { // o cliente diz qual arma está na mão; aceita só as 2 armas escolhidas (corrige troca de arma perdida)
+    const w = m && m.w;
+    if (!w || w === p.w || p.rbM || p.kn || !WP[w]) return;
+    if (w !== p.w1 && w !== p.w2) return;
+    p.w = w; this.all({ t: 'sw', id: p.id, w }, p);
+  }
   tryStart() {
     if (this.phase !== 'pick') return;
     clearTimeout(this.startT); this.startT = null;
@@ -1590,7 +1596,7 @@ class Room {
       }
       case 'sw': { // troca entre arma 1 e arma 2 (a faca continua separada, via 'kn' no 'st')
         if (this.phase !== 'live' || !p.in || !p.alive || p.rbM) break;
-        const now = Date.now(); if (now - (p.lastSw || 0) < 250) break; p.lastSw = now;
+        const now = Date.now(); p.lastSw = now;
         const nw = (m.s | 0) === 1 ? p.w2 : (p.w1 || p.w);
         if (!nw || nw === p.w || !WP[nw]) break;
         p.w = nw; this.all({ t: 'sw', id: p.id, w: nw }, p);
@@ -1635,6 +1641,7 @@ class Room {
       }
       case 'fire': {
         if (this.phase !== 'live' || !p.in || !p.alive || p.kn) break;
+        this.syncW(p, m);
         const now = Date.now(), wp = WP[p.w];
         if (now - p.lastFire < wp.rate * 600) break;
         p.lastFire = now;
@@ -1645,6 +1652,7 @@ class Room {
       }
       case 'hit': {
         if (this.phase !== 'live' || !p.in || !p.alive) { if (Date.now() - (p.lastRj || 0) > 700) { p.lastRj = Date.now(); this.send(p, { t: 'hx', v: m.tid | 0, r: this.phase !== 'live' ? 'fase' : !p.in ? 'eu-fora' : 'eu-morto' }); } break; }
+        this.syncW(p, m);
         const v = this.players.get(m.tid);
         const rj = r => { if (now0 - (p.lastRj || 0) > 700) { p.lastRj = now0; this.send(p, { t: 'hx', v: m.tid | 0, r }); } };
         const now0 = Date.now();
