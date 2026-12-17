@@ -12,7 +12,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 
 // DOZE: dano dos chumbinhos cai com a distancia (100% ate 7 m, 30% a partir de 32 m)
 const sgFall = d => d <= 7 ? 1 : d >= 32 ? .3 : 1 - .7 * (d - 7) / 25;
-const WP = { gpist: { dmg: 20, hd: 34, rate: .075 }, rambo: { dmg: 16, hd: 26, rate: .07 }, m4: { dmg: 27, hd: 37, rate: .09 }, g3: { dmg: 30, hd: 39, rate: .13 }, ak: { dmg: 21, hd: 29, rate: .105 }, sg: { dmg: 9.9, hd: 15, rate: .9, pel: 9 }, ump: { dmg: 19, hd: 26, rate: .075 }, g18: { dmg: 13, hd: 20, rate: .075 }, fal: { dmg: 30, hd: 43, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, awp: { dmg: 130, hd: 250, rate: 1.45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
+const WP = { gpist: { dmg: 20, hd: 34, rate: .075 }, rambo: { dmg: 16, hd: 26, rate: .07 }, m4: { dmg: 27, hd: 37, rate: .09 }, g3: { dmg: 30, hd: 39, rate: .13 }, ak: { dmg: 21, hd: 29, rate: .105 }, sg: { dmg: 9.9, hd: 15, rate: .9, pel: 9 }, ump: { dmg: 19, hd: 26, rate: .075 }, g18: { dmg: 13, hd: 20, rate: .082 }, fal: { dmg: 30, hd: 43, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, awp: { dmg: 130, hd: 250, rate: 1.45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
 const DRUMS = [[-24.5, -1.5], [24.5, 1.5], [-11, -8.5], [11, 8.5], [2, -12.5], [-2, 12.5], [-26, 12], [26, -12], [10.7, -4.2], [-10.7, 4.2], [10.7, -3.2], [-10.7, 3.2], [-42.5, -14.4], [42.5, 14.4], [-9.5, -30.5], [9.5, 30.5], [-34, 5.5], [34, -5.5]]; // posicoes iniciais dos tambores (mesma ordem do cliente)
 const ROUND_TIME = 240, WINS = 5, BETWEEN = 3500, OVER_WAIT = 15000, MAX_PER_TEAM = 5;
 
@@ -84,7 +84,7 @@ function genZones() { // cada fechamento é sorteado na hora da rodada, mas só 
   }
   return out;
 }
-const HERO_CD = [8, 18, 25, 16, 0, 45, 30, 22, 25, 30]; // recarga da habilidade (s) por personagem: 0 Vulto, 1 Muralha, 2 Curandeiro, 3 Caçador
+const HERO_CD = [8, 18, 25, 16, 0, 40, 30, 22, 25, 30]; // recarga da habilidade (s) por personagem: 0 Vulto, 1 Muralha, 2 Curandeiro, 3 Caçador
 const FIRE_R = 3.2, FIRE_DMG = 8, FIRE_T = 7; // molotov: raio (m), dano por tick de 0,5 s, duração (s)
 let DB = { acc: {}, nextAcc: 1 };
 try { DB = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (_) { }
@@ -132,7 +132,8 @@ for (const sg of ['SIGTERM', 'SIGINT']) process.on(sg, () => { if (bye) return; 
 const seasonId = () => { const d = new Date(); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0'); };
 const seasonDays = () => { const d = new Date(); return Math.ceil((Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - d.getTime()) / 864e5); };
 const tierOf = pr => { let t = 0; TIERS.forEach((x, i) => { if (pr >= x[0]) t = i; }); return t; };
-function roll(a) { const s = seasonId(); if (a.season !== s) { if (a.season) { (a.hist = a.hist || []).push({ s: a.season, pr: a.pr, t: tierOf(a.pr) }); a.hist = a.hist.slice(-12); { const h = a.hist.slice(-3), av = h.reduce((x, y) => x + y.pr, 0) / h.length; a.pr = Math.max(PR_START, Math.round(PR_START + (av - PR_START) * 0.5)); } } a.season = s; a.sw = 0; a.sl = 0; a.hp = {}; save(); } return a; }
+let SR_READY = false;
+function roll(a) { if (SR_READY && DB.lastS !== seasonId()) seasonPayout(); const s = seasonId(); if (a.season !== s) { if (a.season) { (a.hist = a.hist || []).push({ s: a.season, pr: a.pr, t: tierOf(a.pr) }); a.hist = a.hist.slice(-12); { const h = a.hist.slice(-3), av = h.reduce((x, y) => x + y.pr, 0) / h.length; a.pr = Math.max(PR_START, Math.round(PR_START + (av - PR_START) * 0.5)); } } a.season = s; a.sw = 0; a.sl = 0; a.hp = {}; save(); } return a; }
 function newAcc(name, extra) {
   const a = Object.assign({ id: DB.nextAcc++, name, pr: PR_START, w: 0, l: 0, k: 0, d: 0, sw: 0, sl: 0, season: seasonId(), tks: [], hist: [], created: Date.now() }, extra);
   DB.acc[a.id] = a; byName.set(name.toLowerCase(), a); if (a.gid) byGid.set(a.gid, a); save(); return a;
@@ -149,7 +150,7 @@ function gainXp(a, n, p) {
   if (after > before) { try { sockSend(a.id, { t: 'lvup', lv: after }); } catch (_) { } }
 }
 const lvOf = a => { const xp = Math.max(0, (a.k | 0) * 10 + (a.w | 0) * 60 + (a.l | 0) * 25 + (a.xp | 0)), lv = Math.min(100, Math.floor(Math.sqrt(xp / 50)) + 1); return { lv, xp, lo: 50 * (lv - 1) * (lv - 1), hi: lv >= 100 ? 0 : 50 * lv * lv }; };
-const profOf = a => { roll(a); const t = tierOf(a.pr), nx = TIERS[t + 1]; return { name: a.name, pr: a.pr, tier: t, tn: TIERS[t][1], lo: TIERS[t][0], nx: nx ? nx[0] : null, w: a.w, l: a.l, k: a.k, d: a.d, sw: a.sw, sl: a.sl, season: a.season, days: seasonDays(), hist: a.hist || [], google: !!a.gid, inv: a.inv || [], eq: eqView(a) }; };
+const profOf = a => { roll(a); const t = tierOf(a.pr), nx = TIERS[t + 1]; return { name: a.name, pr: a.pr, tier: t, tn: TIERS[t][1], lo: TIERS[t][0], nx: nx ? nx[0] : null, w: a.w, l: a.l, k: a.k, d: a.d, sw: a.sw, sl: a.sl, season: a.season, days: seasonDays(), hist: a.hist || [], google: !!a.gid, inv: a.inv || [], eq: eqView(a), sr: a.sr || [] }; };
 /* ===== pontos de herói (ranking global e top personagens) ===== */
 const HP_N = 100;
 function hpGain(p, won) {
@@ -229,6 +230,7 @@ async function authMsg(ws, m) {
     }
     return out({ t: 'auth', ok: 1, tok: newTok(a), prof: profOf(a) });
   }
+  if (m.t === 'srack') { const a = byTok.get(String(m.tok || '')); if (a && a.sr && a.sr.length) { a.sr = []; save(); } return out({ t: 'srok' }); }
   if (m.t === 'prof') { const a = byTok.get(String(m.tok || '')); return out(a ? { t: 'prof', prof: profOf(a) } : { t: 'autherr', m: 'Entre na sua conta' }); }
 }
 // ---- fila ranqueada
@@ -433,6 +435,9 @@ const ACH = [
   { id: 'ws5', ic: '', n: 'Imparável', d: 'Vença 10 partidas seguidas', st: 'wsb', g: 10, t: 'Imparável', f: '' },
   { id: 'ws10', ic: '', n: 'Invencível', d: 'Vença 20 partidas seguidas', st: 'wsb', g: 20, t: 'Invencível', f: '' },
   { id: 'hb150', ic: '🪓', n: 'Fúria Sangrenta', d: 'Faça 150 abates com o Berserker', st: 'hk.7', g: 150, t: 'Fúria Sangrenta', f: '' },
+  { id: 'top1', ic: '', n: 'Top 1 Global · Temporada 1', d: 'Termine a primeira temporada em 1º lugar no Top Global', st: 'tg1', g: 1, t: 'Top 1 Global', f: 'top1' },
+  { id: 'top2', ic: '', n: 'Top 2 Global · Temporada 1', d: 'Termine a primeira temporada em 2º lugar no Top Global', st: 'tg2', g: 1, t: 'Top 2 Global', f: 'top2' },
+  { id: 'top3', ic: '', n: 'Top 3 Global · Temporada 1', d: 'Termine a primeira temporada em 3º lugar no Top Global', st: 'tg3', g: 1, t: 'Top 3 Global', f: 'top3' },
 ];
 function acv(a, st) { const c = (a && a.ac) || {}; if (st === 'pt') return Math.max(c.pt | 0, a && a.pr !== undefined ? tierOf(a.pr) : 0); if (st === 'lv') return a ? lvOf(a).lv : 0; if (st.startsWith('wk.')) return (c.wk && c.wk[st.slice(3)]) | 0; if (/^h[kmw]\./.test(st)) return (c[st.slice(0, 2)] && c[st.slice(0, 2)][st.slice(3)]) | 0; return c[st] | 0; }
 function acAdd(a, st, n = 1) { if (!a) return; a.ac = a.ac || {}; if (st.startsWith('wk.')) { a.ac.wk = a.ac.wk || {}; const k = st.slice(3); a.ac.wk[k] = (a.ac.wk[k] | 0) + n; } else if (/^h[kmw]\./.test(st)) { const g = st.slice(0, 2); a.ac[g] = a.ac[g] || {}; const k = st.slice(3); a.ac[g][k] = (a.ac[g][k] | 0) + n; } else a.ac[st] = (a.ac[st] | 0) + n; }
@@ -535,6 +540,8 @@ const ACCN = [
 ].map(x => ({ id: x[0], k: 'a', n: x[1], p: 0, d: 'Acessório', r: x[2], g: x[4], col: x[3], tmp: false, nw: 1 }));
 ACCN.forEach(c => CATBY.set(c.id, c));
 LVI.forEach(c => CATBY.set(c.id, c));
+const SRI = [1, 2, 3].map(n => ({ id: 'a_pf_av_top' + n, k: 'a', n: 'Avatar Top ' + n + ' Global · Temporada 1', p: 0, d: 'Exclusivo: avatar do Top ' + n + ' Global da primeira temporada', r: 'LENDÁRIO', g: '', col: ['#ffd23f', '#d5dde8', '#e08a3c'][n - 1], tmp: false, pf: true, pfk: 'av', pfv: 'top' + n + 'a', pc: 0 }));
+SRI.forEach(c => { CATBY.set(c.id, c); BXBY.set(c.id, c); });
 const dayKey = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 function purge(a) {
   if (a) { // pegadas de fogo/gelo foram removidas do jogo: quem tinha (permanente) recebe 100 moedas por item
@@ -1003,8 +1010,11 @@ function wallBlocked(W, o, t, FL) {
   if (L < .6) return false;
   const u = [dx / L, dy / L, dz / L], lim = L - .45;
   if (FL && Math.abs(u[1]) > 1e-4) for (let i = 0; i < FL.length; i++) { const f = FL[i], tg = (f[4] - o[1]) / u[1]; if (tg > .3 && tg < lim) { const px = o[0] + u[0] * tg, pz = o[2] + u[2] * tg; if (px > f[0] && px < f[1] && pz > f[2] && pz < f[3]) return true; } }
+  const ex = o[0] + u[0] * lim, ey = o[1] + u[1] * lim, ez = o[2] + u[2] * lim;
+  const bx0 = Math.min(o[0], ex) - 1e-6, bx1 = Math.max(o[0], ex) + 1e-6, by0 = Math.min(o[1], ey) - 1e-6, by1 = Math.max(o[1], ey) + 1e-6, bz0 = Math.min(o[2], ez) - 1e-6, bz1 = Math.max(o[2], ez) + 1e-6;
   for (let i = 0; i < W.length; i++) {
-    const w = W[i]; let tn = 0, tx = lim, ok = true;
+    const w = W[i]; if (w[1] < bx0 || w[0] > bx1 || w[3] < bz0 || w[2] > bz1 || w[5] < by0 || w[4] > by1) continue;
+    let tn = 0, tx = lim, ok = true;
     for (let ax = 0; ax < 3; ax++) {
       const oo = o[ax], d = u[ax], a = ax === 0 ? w[0] : ax === 1 ? w[4] : w[2], b = ax === 0 ? w[1] : ax === 1 ? w[5] : w[3];
       if (Math.abs(d) < 1e-6) { if (oo < a || oo > b) { ok = false; break; } }
@@ -1051,7 +1061,7 @@ class Room {
       const ws = { readyState: 1, bufferedAmount: 0, send() { }, close() { }, on() { }, bot: 1 };
       const team = c[0] <= c[1] ? 0 : 1;
       const p = this.join(ws, nm, null, team); if (!p) break;
-      p.bot = 1; p.ready = true; p.h = Math.floor(Math.random() * 10); p.w = p.h === 4 ? 'gpist' : BOT.wps[Math.floor(Math.random() * BOT.wps.length)]; p.bs = { rd: 0 }; n++;
+      p.bot = 1; p.ready = true; p.h = [0, 1, 2, 3, 4, 6, 7, 8, 9][Math.floor(Math.random() * 9)]; p.w = p.h === 4 ? 'gpist' : BOT.wps[Math.floor(Math.random() * BOT.wps.length)]; p.bs = { rd: 0 }; n++;
     }
     if (n) this.sendRoster();
   }
@@ -1245,7 +1255,7 @@ class Room {
       p.in = p.ready;
       if (!p.in) continue;
       p.alive = true; p.hp = 160; p.ar = (p.h | 0) === 1 ? 100 : 80; p.kn = 0; p.lastT = Date.now();
-      if (p.rbM) { p.rbM = 0; p.w = p.w0 || 'm4'; } if (p.w1) p.w = p.w1; p.sh = 0; p.shU = 0; p.fort = 0; p.inv = 0; p.cdS = 0; p.uc = (p.h | 0) === 4 ? 0 : 30; p.dashU = 0; p.regT = 0;
+      if (p.rbM) { p.rbM = 0; p.w = p.w0 || 'm4'; } if (p.w1) p.w = p.w1; p.sh = 0; p.shU = 0; p.fort = 0; p.inv = 0; p.cdS = 0; p.mnC = 3; p.mnT = 0; p.fg = 0; p.fQ = []; p.uc = (p.h | 0) === 4 ? 0 : 30; p.dashU = 0; p.regT = 0;
       { const sx = this.map === 1 ? 37 : this.map === 2 ? 40 : 51; p.x = p.team ? sx : -sx; } p.z = -16 + p.slot * 8; p.y = 0; p.yw = p.team ? -Math.PI / 2 : Math.PI / 2; p.pt = .1;
       sp[p.id] = { x: p.x, z: p.z, yw: p.yw };
     }
@@ -1261,7 +1271,22 @@ class Room {
     this.sendRoster();
     for (const p of this.players.values()) if (p.in) { this.sendAb(p); if ((p.h | 0) === 4 && p.w === 'gpist') this.all({ t: 'fx', id: p.id, k: 'gf', d: 3600 }); }
   }
-  sendAb(p) { this.send(p, { t: 'abs', v: 174, h: p.h | 0, s: Math.max(0, Math.ceil(((p.cdS || 0) - Date.now()) / 100) / 10), u: Math.floor(p.uc || 0), rm: p.rbM ? 1 : 0 }); }
+  frag(o, x, y, z) {
+    const now = Date.now(), R = 5, W = WALLS[this.map | 0];
+    const oy = Math.max(.5, y) + .3;
+    for (const v of [...this.players.values()]) {
+      if (!v.in || !v.alive || v.team === o.team) continue;
+      const vy = (v.y || 0) + 1, d = Math.hypot(v.x - x, vy - oy, v.z - z); if (d > R) continue;
+      if (W && wallBlocked(W, [x, oy, z], [v.x, vy, v.z], FLOORS[this.map | 0])) continue;
+      if (!this.bombDmg(o, v, 90 * (1 - .5 * d / R), now)) return;
+    }
+  }
+  mnTick(p, now) { if (p.mnC === undefined) { p.mnC = 3; p.mnT = 0; } if (p.mnT && now >= p.mnT) { p.mnC = 3; p.mnT = 0; } }
+  sendAb(p) {
+    const now = Date.now(), o = { t: 'abs', v: 174, h: p.h | 0, s: Math.max(0, Math.ceil(((p.cdS || 0) - now) / 100) / 10), u: Math.floor(p.uc || 0), rm: p.rbM ? 1 : 0 };
+    if ((p.h | 0) === 5) { this.mnTick(p, now); o.mc = p.mnC; o.mr = p.mnT ? Math.max(0, Math.ceil((p.mnT - now) / 100) / 10) : 0; o.fg = p.fg | 0; }
+    this.send(p, o);
+  }
   // escudo / fortaleza reduzem o dano recebido
   mod(v, amt, now) {
     if (now < (v.fort || 0)) amt *= .6;
@@ -1307,17 +1332,17 @@ class Room {
     if (h === 5) { // ARMADILHEIRO
       this.mn = this.mn || [];
       const put = (x, z, life, arm, dmg) => { this.agId = (this.agId || 0) + 1; const o = { id: this.agId, own: p.id, team: p.team, x, z, arm: now + arm, until: now + life, dmg }; this.mn.push(o); for (const q of this.players.values()) if (q.in && q.team === p.team) this.send(q, { t: 'mine', id: o.id, x: +x.toFixed(2), z: +z.toFixed(2), d: life / 1000 }); };
-      if (k === 's') { const mine = this.mn.filter(o => o.own === p.id && o.until > now); while (mine.length >= 2) { const o = mine.shift(); o.until = 0; for (const q of this.players.values()) if (q.in && q.team === p.team) this.send(q, { t: 'minex', id: o.id, q: 1 }); } put(p.x, p.z, 45000, 800, 45); }
-      else for (let i = 0; i < 6; i++) { const a = Math.PI * 2 / 6 * i + Math.random() * .6, r = 3.5 + Math.random() * 5; put(Math.max(-66, Math.min(66, p.x + Math.sin(a) * r)), Math.max(-46, Math.min(46, p.z + Math.cos(a) * r)), 15000, 700, 15); }
+      if (k === 's') { const mine = this.mn.filter(o => o.own === p.id && o.until > now); while (mine.length >= 3) { const o = mine.shift(); o.until = 0; for (const q of this.players.values()) if (q.in && q.team === p.team) this.send(q, { t: 'minex', id: o.id, q: 1 }); } put(p.x, p.z, 40000, 800, 45); }
+      else { p.fg = 2; p.fQ = []; this.send(p, { t: 'fx', id: p.id, k: 'msg', m: '2 GRANADAS DE DANO: use o botão de granada' }); }
       return true;
     }
     if (h === 6) { // RASTREADOR
       if (k === 's') {
         const t = aimT(ENV(), 45, .14); if (!t) { this.send(p, { t: 'fx', id: p.id, k: 'msg', m: 'Mire em um inimigo' }); return false; }
-        t.prU = now + 8000; t.prF = 1.1; t.preyBy = 0; mark([t.id], 8); this.send(t, { t: 'warn', k: 'prey', d: 8 }); this.all({ t: 'fx', id: t.id, k: 'prey', d: 8 });
+        t.prU = now + 14000; t.prF = 1.2; t.preyBy = 0; mark([t.id], 14); this.send(t, { t: 'warn', k: 'prey', d: 14 }); this.all({ t: 'fx', id: t.id, k: 'prey', d: 14 });
       } else {
         let t = null; for (const q of ENV()) if (!t || q.hp + q.ar > t.hp + t.ar) t = q; if (!t) return false;
-        t.prU = now + 10000; t.prF = 1.17; t.preyBy = p.id; mark([t.id], 10); this.send(t, { t: 'warn', k: 'preyu', d: 10 }); this.all({ t: 'fx', id: t.id, k: 'prey', d: 10 });
+        t.prU = now + 16000; t.prF = 1.17; t.preyBy = p.id; mark([t.id], 16); this.send(t, { t: 'warn', k: 'preyu', d: 16 }); this.all({ t: 'fx', id: t.id, k: 'prey', d: 16 });
       }
       return true;
     }
@@ -1588,6 +1613,7 @@ class Room {
       }
       case 'ready': {
         if (this.phase !== 'lobby') {
+          if ((m.h | 0) === 5 && [...this.players.values()].some(q => q !== p && q.ready && (q.h | 0) === 5)) { this.send(p, { t: 'herotaken', h: 5 }); break; }
           p.h = Math.max(0, Math.min(9, m.h | 0)); p.w = WP[m.w] && m.w !== 'knife' && m.w !== 'rambo' && (m.w !== 'gpist' || p.h === 4) ? m.w : 'm4'; p.w1 = p.w; { const ok = id => WP[id] && id !== 'knife' && id !== 'rambo' && (id !== 'gpist' || p.h === 4); p.w2 = ok(m.w2) ? m.w2 : p.w; const pis = id => id === 'deagle' || id === 'g18' || id === 'gpist'; if (p.w1 === 'awp' && !pis(p.w2) && p.w2 !== 'awp') p.w2 = 'deagle'; else if (p.w2 === 'awp' && !pis(p.w1) && p.w1 !== 'awp') p.w = p.w1 = 'deagle'; } p.ready = true; p.rbM = 0; this.sendRoster();
           if (this.phase === 'pick') this.tryStart();
           else this.send(p, { t: 'wait', msg: 'Aguardando a próxima rodada' });
@@ -1625,9 +1651,18 @@ class Room {
         const now = Date.now();
         if (now - (p.lastGren || 0) < 800) break;
         p.lastGren = now;
-        const o = vec(m.o, 90), v = vec(m.v, 40), mk = m.k === 'm';
+        const o = vec(m.o, 90), v = vec(m.v, 40), mk = m.k === 'm', fg = m.k === 'f';
         if (mk) { if (!p.mol) break; p.mol = 0; p.molT = now; }
-        if (o && v) this.all({ t: 'gren', id: p.id, o, v, k: mk ? 'm' : 's' }, p);
+        if (fg) { if ((p.h | 0) !== 5 || (p.fg | 0) <= 0 || !o || !v) break; p.fg--; (p.fQ = p.fQ || []).push(now); this.sendAb(p); }
+        if (o && v) this.all({ t: 'gren', id: p.id, o, v, k: mk ? 'm' : fg ? 'f' : 's' }, p);
+        break;
+      }
+      case 'frag': { // granada de dano do Armadilheiro: o cliente informa onde explodiu (validado)
+        if (this.phase !== 'live' || !p.in || (p.h | 0) !== 5) break;
+        const now = Date.now(); p.fQ = (p.fQ || []).filter(t => now - t < 6000); if (!p.fQ.length) break;
+        const x = Number(m.x), y = Number(m.y), z = Number(m.z);
+        if (!isFinite(x) || !isFinite(y) || !isFinite(z) || Math.abs(x) > 70 || Math.abs(z) > 50 || y < -1 || y > 14 || Math.hypot(x - p.x, z - p.z) > 80) break;
+        p.fQ.shift(); this.frag(p, x, y, z);
         break;
       }
       case 'mol': {
@@ -1688,6 +1723,13 @@ class Room {
         const now = Date.now(), h = p.h | 0;
         if (m.k === 's') {
           if (h === 4) break;
+          if (h === 5) { // ARMADILHEIRO: 3 minas a cada 40 s (recarrega tudo 40 s depois do 1o uso)
+            this.mnTick(p, now);
+            if (p.mnC <= 0 || now < (p.cdS || 0)) { this.sendAb(p); break; }
+            p.mnC--; if (!p.mnT) p.mnT = now + 40000;
+            p.cdS = p.mnC > 0 ? now + 800 : p.mnT; mis(p, 'sk');
+            this.heroNew(p, 's', m, now); this.sendAb(p); break;
+          }
           if (now < (p.cdS || 0)) { this.sendAb(p); break; }
           p.cdS = now + HERO_CD[h] * 1000; mis(p, 'sk');
           if (h === 0) { p.dashU = now + 450; this.all({ t: 'fx', id: p.id, k: 'dash' }, p); }
@@ -1747,10 +1789,47 @@ class Room {
 }
 
 
+
+/* ===== PREMIAÇÃO DE FIM DE TEMPORADA: Top 100 Global (pontos de herói) ===== */
+const seasonNo = S => { const p = String(S).split('-'), q = String(DB.s1 || S).split('-'); return Math.max(1, (p[0] - q[0]) * 12 + (p[1] - q[1]) + 1); };
+const SR_COINS = pos => pos <= 10 ? 800 - (pos - 1) * 50 : 220;
+function seasonPayout() {
+  const cur = seasonId();
+  if (!DB.lastS) { DB.lastS = cur; DB.s1 = cur; save(); return; }
+  if (DB.lastS === cur) return;
+  const S = DB.lastS; DB.lastS = cur; DB.paid = DB.paid || {};
+  if (!DB.paid[S]) {
+    DB.paid[S] = 1;
+    const rows = [];
+    for (const a of Object.values(DB.acc)) {
+      if (a.season !== S) continue;
+      const hp = a.hp || {}; let tot = 0; for (let i = 0; i < 10; i++) tot += hp[i] | 0;
+      if (tot > 0) rows.push({ a, tot });
+    }
+    rows.sort((x, y) => y.tot - x.tot || (x.a.name < y.a.name ? -1 : 1));
+    rows.slice(0, HP_N).forEach((r, i) => {
+      const a = r.a, pos = i + 1, c = SR_COINS(pos), n = { s: S, pos, c };
+      a.coins = (a.coins | 0) + c;
+      if (pos <= 3 && S === DB.s1) { giveItem(a, 'a_pf_av_top' + pos); acAdd(a, 'tg' + pos); n.it = pos; try { achCheck(a); } catch (e) { } }
+      (a.sr = a.sr || []).push(n);
+    });
+    // título por herói: Top 100 de cada personagem recebe "Top N Global de <herói> · T<n>" no perfil
+    const tn = seasonNo(S);
+    for (let h = 0; h < 10; h++) {
+      const hr = [];
+      for (const a of Object.values(DB.acc)) { if (a.season !== S) continue; const v = (a.hp || {})[h] | 0; if (v > 0) hr.push({ a, v }); }
+      hr.sort((x, y) => y.v - x.v || (x.a.name < y.a.name ? -1 : 1));
+      hr.slice(0, HP_N).forEach((r, i) => { const a = r.a; (a.hon = a.hon || []).push({ s: S, t: tn, h, pos: i + 1 }); (a.sr = a.sr || []).push({ s: S, t: tn, hon: 1, h, pos: i + 1 }); });
+    }
+    console.log('Premiação da temporada ' + S + ': ' + Math.min(rows.length, HP_N) + ' jogadores');
+  }
+  save();
+}
+SR_READY = true; seasonPayout(); setInterval(() => { try { seasonPayout(); } catch (e) { console.error('payout', e.message); } }, 60000);
 /* ===== amigos e grupo (party) ===== */
 /* ===== perfil do jogador (foto, banner, bio) ===== */
 const PF_ID = /^[a-z0-9_]{1,24}$/;
-const PF_EX = { verificado: ['a_pf_av_verificado', 'a_pf_verificado'], bn_verificado: ['a_pf_bn_verificado', 'a_pf_verificado'], soldado: ['a_pf_bn_soldado'], arena: ['a_pf_bn_arena'], alvo: ['a_pf_av_alvo'], nv100a: ['a_pf_av_nv100'], nv100b: ['a_pf_bn_nv100'] };
+const PF_EX = { verificado: ['a_pf_av_verificado', 'a_pf_verificado'], bn_verificado: ['a_pf_bn_verificado', 'a_pf_verificado'], soldado: ['a_pf_bn_soldado'], arena: ['a_pf_bn_arena'], alvo: ['a_pf_av_alvo'], nv100a: ['a_pf_av_nv100'], nv100b: ['a_pf_bn_nv100'], top1a: ['a_pf_av_top1'], top2a: ['a_pf_av_top2'], top3a: ['a_pf_av_top3'] };
 const pfHas = (a, k) => (PF_EX[k] || []).some(i => (a.inv || []).includes(i));
 function ctOf(a) {
   const inv = new Set(a.inv || []), r = { s: [0, 0], w: [0, 0], a: [0, 0] };
@@ -1782,6 +1861,7 @@ function pfMsg(ws, m) {
     w: a.w, l: a.l, k: a.k, d: a.d, sw: a.sw, sl: a.sl, av: a.av || '', bn: a.bn || '', bio: a.bio || '',
     tt: ttOf(a), fm: fmOf(a), ttid: a.tt || '', fmid: a.fm || '', ach: achView(a), hs: heroStats(a), wk: (a.ac && a.ac.wk) || {},
     lvl: lvOf(a), vf: inv.includes('a_verificado') ? 1 : 0, bp: inv.includes('bp1') ? 1 : 0, cv: cvOf(a),
+    hon: (a.hon || []).slice().sort((x, y) => x.pos - y.pos || y.t - x.t).slice(0, 40),
     ct: ctOf(a), own: (me && me.id === a.id) ? Object.keys(PF_EX).filter(k => pfHas(a, k)) : [], st: inMatch(a.id) ? 2 : (isOn(a.id) ? 1 : 0), fc: (a.fr || []).length });
 }
 
