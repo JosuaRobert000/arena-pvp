@@ -1293,7 +1293,7 @@ function mk4(team){const g=new T.Group(),PI=Math.PI;
   b(ub,cy(.33,.38,.78,22,PI),0,.38,0,0,[1,1,.68]);b(ub,cy(.385,.39,.1,22,PI),0,.03,0,0,[1,1,.68]);
   b(ub,cy(.075,.085,.17,12),0,.85,0,15);b(ub,cy(.15,.2,.07,20),0,.79,0,0,[1,1,.8]);
   b(ub,cy(.395,.395,.06,26),0,.14,0,8,[1,1,.74]);
-  b(ub,sp(.2),0,.42,-.36,0,[1.5,1.9,1],PK);b(ub,sp(.2,PI*.5),0,.7,-.36,0,[1.4,.7,1],PK);b(ub,cy(.09,.09,.62,10),0,.86,-.38,0,null,PK).rotation.z=PI/2;b(ub,bg(.05,.5,.04),.2,.55,.2,8);b(ub,bg(.05,.5,.04),-.2,.55,.2,8);
+  
   b(ub,sp(.2),0,.99,0,2,[1.08,1.2,1.08]);
   b(ub,sp(.245,PI*.45),0,1.0,0,12,[1.1,1.25,1.2]);b(ub,sp(.23),0,.99,-.07,12,[1.08,1.15,1]);
   b(ub,sp(.1),.08,1.1,.17,12,[1.6,.6,.8]);b(ub,sp(.1),-.08,1.1,.17,12,[1.6,.6,.8]);b(ub,sp(.09),0,1.2,.1,12,[1.4,.8,1]);
@@ -1301,7 +1301,7 @@ function mk4(team){const g=new T.Group(),PI=Math.PI;
   for(const a of[aL,aR]){b(a,sp(.145),0,0,0,5,[1,.9,1]);b(a,cy(.14,.125,.3,14),0,-.15,0,5);b(a,cy(.105,.09,.32,14),0,-.44,0,7);b(a,sp(.115),0,-.67,0,15);b(a,sp(.06),0,-.72,.06,15,[1,.8,1.15])}
   aL.rotation.order='YXZ';aL.rotation.set(-1.35,-.8,0);aR.rotation.x=-1.4;
   b(gn,bg(.07,.09,.34),0,.03,.05,6);b(gn,bg(.075,.05,.3),0,-.03,.03,8);b(gn,bg(.065,.17,.09),0,-.12,-.06,8).rotation.x=.25;b(gn,bg(.03,.03,.05),0,.085,.2,8);b(gn,bg(.03,.03,.03),0,.085,-.1,8);
-  g.userData={lL,lR,ub,gn};S.add(g);return g}
+  g.userData={lL,lR,ub,gn,tm:team};S.add(g);return g}
 const NBP=[new T.MeshLambertMaterial({color:0x4f7d4a}),new T.MeshLambertMaterial({color:0x8a3340})];
 function mk3(team){return mk4(team)}
 const GM={blk:new T.MeshLambertMaterial({color:0x17181d}),gry:new T.MeshLambertMaterial({color:0x4a4e58}),fde:new T.MeshLambertMaterial({color:0xb09a6a}),chr:new T.MeshLambertMaterial({color:0xcfd2d8})};GM.gld=new T.MeshLambertMaterial({color:0xf5c518,emissive:0x5a3c00});GM.gld2=new T.MeshLambertMaterial({color:0xb8860b,emissive:0x2a1a00});GM.wood=new T.MeshLambertMaterial({color:0x8a5a2b});GM.aw=new T.MeshLambertMaterial({color:0xc2711f});GM.grn=new T.MeshLambertMaterial({color:0x3c4a2c});GM.slv=new T.MeshLambertMaterial({color:0xa9afba});GM.lns=new T.MeshLambertMaterial({color:0x1b3a5c,emissive:0x0b2a46});
@@ -2077,7 +2077,7 @@ h1.lxh .c::before{background:linear-gradient(#2dd8ff,#2dd8ff);-webkit-background
 #lxtip{font-size:.8em;color:#aebbe0;letter-spacing:.08em;min-height:1.3em;transition:opacity .5s;text-shadow:0 1px 3px #000}
 #lob #rl{margin:0;width:100%}#lob #rll{max-height:clamp(3.2em,15vh,9em)}
 @media (max-aspect-ratio:1/1){#lob .vsbox.lx{height:auto;max-height:98vh;overflow:auto}.lx-grid{grid-template-columns:1fr}.lx-mid{order:-1}.lx-tiles,#lob .lxsilw{display:none}.lx-ch{top:0}#lob h1.lxh{font-size:min(10vw,52px)}.lx-top{flex-wrap:wrap}}
-</style><div class="vsbox lx"><div class="lx-top"><div class="pvtag">ONLINE · 5 CONTRA 5 · v543</div><div class="sn" id="lxseason"></div></div>
+</style><div class="vsbox lx"><div class="lx-top"><div class="pvtag">ONLINE · 5 CONTRA 5 · v546</div><div class="sn" id="lxseason"></div></div>
 <div class="lx-grid"><div class="lx-col L"><label>JOGADOR</label><div class="pvf vb"><input id="lbn" placeholder="SEU NOME" maxlength="14" autocomplete="off"><i id="vfb"></i></div><div class="lx-card" id="lxacc"></div><div id="plp"></div><div id="frl"></div><div class="lx-tiles"><div><b>5 × 5</b><span>MODO</span></div><div><b>9</b><span>RODADAS · 1º A 5</span></div><div><b>4:00</b><span>POR RODADA</span></div><div><b>5</b><span>ARMAS</span></div></div></div>
 <div class="lx-mid"><svg class="lx-ch" viewBox="0 0 200 200"><g fill="none" stroke="#fff" stroke-width="1.5"><circle cx="100" cy="100" r="74"/><circle cx="100" cy="100" r="52" stroke-dasharray="4 8"/><circle cx="100" cy="100" r="6"/></g><g stroke="#ffd23f" stroke-width="3"><path d="M100 4v34M100 162v34M4 100h34M162 100h34"/></g></svg>
 <h1 class="lxh"><span class="a">ARENA</span><span class="c" data-t="CRÍTICA">CRÍTICA</span></h1><div class="lx-sub">TIRO TÁTICO · MULTIPLAYER</div><div class="vsm">VS<i class="a"></i><i class="c"></i></div><button id="lbg">JOGUE COM SEUS AMIGOS</button><button id="rkb" type="button">🏆 RANQUEADO</button><div id="lxsec"><button id="shopb" type="button">🛒 LOJA</button><button id="msb" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="#2a1600" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18v11H3zM2 5h20v4H2zM12 5v15"/><path d="M12 5c-2-4-6-3-5 0M12 5c2-4 6-3 5 0"/></svg>MISSÕES<span class="bd"></span></button><button id="invb" type="button"><svg class="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7V5a4 4 0 018 0v2"/><rect x="4" y="7" width="16" height="14" rx="4"/><path d="M4 14h16M10 14v2h4v-2"/></svg>INVENTÁRIO</button><button id="lbo" type="button">🎯 ÁREA DE TREINO</button></div><div id="lxsec2"><button id="infb" type="button"><svg class="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.4a2.9 2.9 0 115 2c-.9.7-2.2 1.2-2.2 2.6M12 17.4v.1"/></svg>COMO JOGAR</button><button id="pwab" type="button" style="display:none">📲 BAIXAR</button></div><div id="lbs"></div></div>
@@ -2968,30 +2968,28 @@ SKX.s_chefe=u=>{const M=sxMats(),PI=Math.PI,out=[],mk=(par,ge,m,x,y,z,sc,rot)=>{
   mk(k,sph(.1,18),M.shoe,0,-.35,.09,[1.05,.55,2.1]);mk(k,new T.BoxGeometry(.2,.03,.46),M.sole,0,-.39,.085);mk(k,sph(.06,10),M.shoe,0,-.33,.01,[1,.9,1])});
  return out};
 SKX._def=(u,sl)=>{sl=1;const M=sxMats(),PI=Math.PI,out=[],mk=(par,ge,m,x,y,z,sc,rot)=>{const o=new T.Mesh(ge,m);o.position.set(x,y,z);if(sc)o.scale.set(sc[0],sc[1],sc[2]);if(rot)o.rotation.set(rot[0],rot[1],rot[2]);out.push([par,o]);return o},ub=u.ub,aA=[ub.children[0],ub.children[1]],lg=[u.lL,u.lR];
- if(!M.camo){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#3d4733';x.fillRect(0,0,256,256);const cs=['#56633f','#2c3425','#7b7a58','#1f251b','#4a5538'];let sd=11;const r=()=>(sd=(sd*16807)%2147483647)/2147483647;for(let i=0;i<70;i++){x.fillStyle=cs[i%5];x.beginPath();x.ellipse(r()*256,r()*256,10+r()*26,6+r()*16,r()*3,0,7);x.fill()}for(let i=0;i<5000;i++){x.fillStyle=r()<.5?'rgba(255,255,255,.04)':'rgba(0,0,0,.14)';x.fillRect(r()*256,r()*256,1.5,1.5)}const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;
-  M.camo=new T.MeshPhongMaterial({map:t,shininess:8,specular:0x101010});const t2=t.clone();t2.needsUpdate=true;t2.repeat.set(1.5,1.5);M.camo2=new T.MeshPhongMaterial({map:t2,shininess:8,specular:0x101010});
-  M.mask=M.mask||new T.MeshPhongMaterial({color:0x0b0b0d,shininess:4,specular:0x080808});M.glove=M.glove||new T.MeshPhongMaterial({color:0x0f0f11,shininess:60,specular:0x555555});M.shoe=M.shoe||new T.MeshPhongMaterial({color:0x070708,shininess:120,specular:0xaaaaaa});M.sole=M.sole||new T.MeshPhongMaterial({color:0x1a1a1c,shininess:10});
-  M.vest=new T.MeshPhongMaterial({color:0x2d3228,shininess:10,specular:0x111111});M.vestd=new T.MeshPhongMaterial({color:0x1d2019,shininess:10,specular:0x111111});M.boot=new T.MeshPhongMaterial({color:0x14110e,shininess:30,specular:0x333333});M.gl=new T.MeshPhongMaterial({color:0x16241f,shininess:140,specular:0x99aaaa})}
+ if(!M.camo){const PM=(c,s)=>new T.MeshPhongMaterial({color:c,shininess:s||14,specular:0x181818});
+  M.camo=PM(0xe3dcae);M.camo2=PM(0x3f62b0);M.mask=PM(0x5b3a22,10);M.glove=PM(0xe3b088,12);M.shoe=PM(0x5a4636);M.boot=PM(0x5a4636,10);M.sole=PM(0x2a211a,6);
+  M.vest=PM(0x4f7d4a,8);M.vestd=PM(0x35592f,8);M.gl=PM(0x16241f,120);M.skn=PM(0xe3b088,12);M.eye=PM(0x16100c,60);M.eyw=PM(0xffffff,40);
+  M._d={camo:M.camo,camo2:M.camo2,mask:M.mask,glove:M.glove,boot:M.boot,vest:M.vest,vestd:M.vestd};
+  M._r={camo:PM(0xc24a56),camo2:PM(0x2d323d),mask:PM(0x2c1e16,10),vest:PM(0x8a3340,8),vestd:PM(0x5e2029,8)}}
  const cyl=(a,b,h,n)=>new T.CylinderGeometry(a,b,h,n||24),sph=(r,n)=>new T.SphereGeometry(r,n||20,16),bx=(w,h,d)=>new T.BoxGeometry(w,h,d);
- /* tronco */
- mk(ub,cyl(.37,.33,.8,30),M.camo,0,.4,0,[1,1,.72]);mk(ub,cyl(.33,.375,.2,30),M.camo,0,.06,0,[1,1,.75]);mk(ub,cyl(.375,.375,.07,30),M.vestd,0,.1,0,[1,1,.75]);mk(ub,bx(.07,.05,.02),M.vestd,0,.1,.285);
- mk(ub,sph(.2,22),M.camo,.3,.7,0,[.95,.7,1.15]);mk(ub,sph(.2,22),M.camo,-.3,.7,0,[.95,.7,1.15]);
- /* colete (as skins usam o corpo fino, igual ao Terno Chefe: sem placas nem bolsos) */
- if(!sl){mk(ub,bx(.5,.44,.1),M.vest,0,.52,.285,null,[-.04,0,0]);mk(ub,bx(.5,.44,.1),M.vest,0,.52,-.285);mk(ub,cyl(.372,.372,.2,30),M.vest,0,.27,0,[1,1,.78]);
- for(const sx of[-1,1]){mk(ub,bx(.1,.04,.58),M.vest,sx*.2,.8,0);mk(ub,bx(.1,.15,.075),M.vestd,sx*.16,.36,.345);mk(ub,bx(.06,.2,.05),M.vestd,sx*.395,.25,.1)}
- mk(ub,bx(.12,.15,.075),M.vestd,0,.36,.345);mk(ub,bx(.12,.04,.03),M.vestd,0,.78,.34)}
- /* pescoço e cabeça */
- mk(ub,cyl(.085,.095,.16,16),M.mask,0,.86,0);mk(ub,sph(.2,26),M.mask,0,.99,0,[.95,1.1,1]);mk(ub,sph(.04,12),M.mask,0,.965,.2,[1,.9,.8]);mk(ub,sph(.1,16),M.mask,0,.905,.07,[1,.7,1]);
- for(const sx of[-1,1])mk(ub,bx(.1,.062,.014),M.gl,sx*.077,.995,.2,null,[0,sx*.42,0]);
- mk(ub,bx(.03,.01,.012),M.mask,0,1.0,.206);mk(ub,new T.TorusGeometry(.198,.012,6,28),M.mask,0,1.0,0,[.95,1.05,1],[PI/2,0,0]);
- /* capacete */
- mk(ub,new T.SphereGeometry(.265,28,14,0,PI*2,0,PI*.5),M.camo2,0,1.035,-.005,[1,.82,1.08]);mk(ub,cyl(.27,.27,.03,28),M.camo2,0,1.035,-.005,[1,1,1.08]);
- mk(ub,bx(.08,.05,.05),M.vestd,0,1.2,.25,null,[.3,0,0]);for(const sx of[-1,1])mk(ub,bx(.025,.07,.16),M.vestd,sx*.265,1.09,0);
- /* braços */
- aA.forEach((a,i)=>{mk(a,cyl(.118,.088,.62,20),M.camo,0,-.31,0);mk(a,sph(.125,18),M.camo,0,0,0,[1,.95,1]);if(!sl)mk(a,sph(.1,14),M.vestd,0,-.34,-.03,[1,.7,.9]);mk(a,cyl(.092,.092,.05,18),M.glove,0,-.62,0);mk(a,sph(.08,14),M.glove,0,-.68,.01,[1,1.15,1.1])});
- /* pernas */
- lg.forEach((l,i)=>{const k=l.userData.k;mk(l,cyl(.165,.128,.42,22),M.camo,0,-.21,0);mk(k,sph(.128,16),M.camo,0,0,0);mk(k,cyl(.126,.098,.38,20),M.camo,0,-.19,0);if(!sl)mk(k,sph(.12,14),M.vestd,0,0,.08,[1,.95,.6]);
-  mk(k,cyl(.108,.118,.17,18),M.boot,0,-.31,0);mk(k,sph(.1,18),M.boot,0,-.35,.09,[1.05,.55,2.1]);mk(k,bx(.2,.03,.46),M.sole,0,-.39,.085);mk(k,sph(.06,10),M.boot,0,-.33,.01,[1,.9,1])});
+ const pk=k=>(u.tm===1&&M._d&&M[k]===M._d[k]&&M._r[k])||M[k],J=pk('camo'),PN=pk('camo2'),HR=pk('mask'),PK=pk('vest'),PD=pk('vestd'),SN=M.skn||M.glove,sp2=(r,a,b)=>new T.SphereGeometry(r,a||14,b||10),cy2=(a,b,h)=>new T.CylinderGeometry(a,b,h,14);
+ /* tronco magro: jaqueta */
+ mk(ub,cy2(.33,.37,.8),J,0,.38,0,[.8,1,.6]);mk(ub,cy2(.31,.315,.12),PN,0,-.04,0,[.82,1,.62]);mk(ub,cy2(.375,.375,.05),PD,0,.12,0,[.8,1,.6]);
+ mk(ub,cy2(.13,.18,.07),J,0,.79,0,[.9,1,.75]);for(const sx of[-1,1])mk(ub,sp2(.11,12,9),J,sx*.33,.71,0,[1,.9,1]);
+ /* pescoco, cabeca, rosto */
+ mk(ub,cyl(.06,.07,.17,10),SN,0,.85,0);mk(ub,sp2(.2,18,12),SN,0,.99,0,[1.05,1.15,1.05]);
+ for(const sx of[-1,1]){mk(ub,sp2(.045,10,8),M.eyw,sx*.082,.995,.185,[1,1.3,.5]);mk(ub,sp2(.03,8,6),M.eye,sx*.082,.99,.2,[1,1.3,.5]);mk(ub,sp2(.04,8,6),SN,sx*.205,.97,-.01,[.5,1,.8])}
+ mk(ub,sp2(.03,8,6),SN,0,.96,.21,[.9,1.2,1.2]);mk(ub,bx(.06,.013,.02),M.eye,0,.9,.195);
+ /* cabelo */
+ mk(ub,new T.SphereGeometry(.24,16,9,0,PI*2,0,PI*.45),HR,0,1.0,0,[1.08,1.22,1.18]);mk(ub,sp2(.22,14,10),HR,0,.99,-.07,[1.06,1.12,1]);
+ for(const sx of[-1,1])mk(ub,sp2(.1,10,7),HR,sx*.08,1.1,.16,[1.6,.6,.8]);mk(ub,sp2(.09,10,7),HR,0,1.19,.1,[1.4,.8,1]);
+ /* bracos finos */
+ aA.forEach(a=>{mk(a,sp2(.105),J,0,0,0);mk(a,cy2(.095,.085,.3),J,0,-.15,0);mk(a,cy2(.08,.07,.32),J,0,-.44,0);mk(a,sp2(.09),M.glove,0,-.67,0);mk(a,sp2(.045,8,6),M.glove,0,-.71,.05,[1,.8,1.15])});
+ /* pernas finas */
+ lg.forEach(l=>{const k=l.userData.k;mk(l,cy2(.115,.1,.4),PN,0,-.2,0);mk(k,sp2(.1),PN,0,0,0);mk(k,cy2(.1,.085,.3),PN,0,-.15,0);mk(k,cy2(.085,.095,.07),PN,0,-.31,0);
+  mk(k,sp2(.085),M.boot,0,-.34,.06,[1.1,1.05,1.7]);mk(k,sp2(.085),M.boot,0,-.35,.23,[1.15,.8,1.3]);mk(k,sp2(.08,10,7),M.sole,0,-.41,.1,[1.15,.3,2.6])});
  return out};
 /* skins do passe de batalha: mesmo modelo do soldado, materiais trocados */
 (function(){const V={};
