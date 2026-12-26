@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><script>window.__errs=[];window.addEventListener("error",function(e){window.__errs.push(String(e.message||e).slice(0,120)+(e.lineno?" (linha "+e.lineno+")":""))});</script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><link rel="manifest" href="/manifest3.webmanifest"><meta name="theme-color" content="#07070c"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Arena Crítica"><link rel="apple-touch-icon" href="/ac3-192.png">
-<link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <title>Arena Crítica</title>
 <style>
 :root{--t:env(safe-area-inset-top,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px)}
@@ -207,7 +207,7 @@ h4.t0{background:linear-gradient(90deg,#1d4fd8,#0b1a55)}h4.t1{background:linear-
 #scv .scr{transform-origin:0 0;animation:scsp 16s linear infinite reverse}#scv .scw{animation:scpl 2.8s ease-in-out infinite}
 #scd .scr{transform-origin:0 0;animation:scsp 9s linear infinite}@keyframes scsp{to{transform:rotate(360deg)}}
 #scd g{animation:scpl 2.4s ease-in-out infinite}@keyframes scpl{50%{opacity:.7}}
-.sgc_{width:92%;height:auto;max-height:80px;filter:drop-shadow(0 4px 8px #000a)}</style><link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@1,700&display=swap" rel="stylesheet"><style>
+.sgc_{width:92%;height:auto;max-height:80px;filter:drop-shadow(0 4px 8px #000a)}</style><link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@1,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><style>
 /* PLACAR PVP v2 */
 #top .nm,#top b,#top #tm{font-family:'Chakra Petch','Oxanium',sans-serif!important;font-style:italic!important;font-weight:700!important;letter-spacing:0!important;text-transform:none!important}
 #top .pn{background:linear-gradient(100deg,#1038d8,#2a6bff 70%,#19c3ff);border-top:calc(var(--k)*4) solid #19c3ff;box-shadow:none;clip-path:polygon(0 0,100% 0,calc(100% - 18px) 100%,0 100%);padding:0 calc(var(--k)*28) 0 calc(var(--k)*16)}
@@ -334,7 +334,7 @@ body.rt #tl{background:linear-gradient(90deg,#1a0508d9,#1a050800);--tc:#ff4d5e;-
 #pk .pkS{display:none;position:absolute;top:2.7em;right:.7em;background:#ffd23f;color:#1a1200;font-size:.62em;font-weight:900;letter-spacing:.1em;padding:.15em .8em;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
 #pk .pc.on .pkS{display:block}
 #pk #pkgo{background:linear-gradient(180deg,#ffc400,#ff9d00);color:#1a1000;border:0;border-radius:.8em;padding:.45em 3.2em;font-size:1.5em;font-weight:900;letter-spacing:.12em;box-shadow:0 0 1em #ffb30088}
-</style><link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet"><style>
+</style><link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><style>
 #wp{gap:calc(var(--k)*8);align-items:flex-end}
 #wp .wk{width:calc(var(--k)*112);height:calc(var(--k)*84);border:calc(var(--k)*2.5) solid transparent;border-radius:0;opacity:1;transform:none;clip-path:polygon(calc(var(--k)*12) 0,100% 0,100% calc(100% - var(--k)*12),calc(100% - var(--k)*12) 100%,0 100%,0 calc(var(--k)*12));
  background:linear-gradient(170deg,#262b33,#14171c 60%,#0c0e12) padding-box,linear-gradient(150deg,#8a93a3,#2c313a 45%,#59616f 75%,#2a2e36) border-box;box-shadow:inset 0 calc(var(--k)*2) 0 #ffffff12,inset 0 calc(var(--k)*-14) calc(var(--k)*18) #000a;filter:saturate(.85) brightness(.82)}
@@ -1013,7 +1013,7 @@ const ROOFT=cv2(1024,1024,(x,w,h)=>{x.fillStyle='#9a3d2c';x.fillRect(0,0,w,h);fo
  for(let i=0;i<w;i+=128){x.fillStyle='rgba(0,0,0,.25)';x.fillRect(i,0,4,h)}blobsT(x,w,h,40,['rgba(0,0,0,A)','rgba(255,255,255,A)'],30,130,.12);grain(x,w,h,28)});ROOFT.wrapS=ROOFT.wrapT=T.RepeatWrapping;
 
 /* ---------- melhoria de texturas do mapa ---------- */
-const TXR=(c,fn)=>{const x=c.image.getContext('2d'),w=c.image.width,h=c.image.height;fn(x,w,h);c.anisotropy=Math.min(R.capabilities.getMaxAnisotropy(),SET.q>=2?16:8);c.needsUpdate=true};
+const TXR=(c,fn)=>{const x=c.image.getContext('2d'),w=c.image.width,h=c.image.height;fn(x,w,h);c.anisotropy=Math.min(R.capabilities.getMaxAnisotropy(),8);c.needsUpdate=true};
 const rnd=Math.random;
 function specks(x,w,h,n,cols,smin,smax){for(let i=0;i<n;i++){const s=smin+rnd()*(smax-smin);x.fillStyle=cols[(rnd()*cols.length)|0];x.fillRect(rnd()*w,rnd()*h,s,s*(.6+rnd()*.8))}}
 function streaks(x,w,h,n,col,wd,len,al){for(let i=0;i<n;i++){const px=rnd()*w,py=rnd()*h*.6,l=len*(.4+rnd()),g=x.createLinearGradient(0,py,0,py+l);g.addColorStop(0,col.replace('A',al*(.5+rnd()*.7)));g.addColorStop(1,col.replace('A',0));x.fillStyle=g;x.fillRect(px,py,wd*(.5+rnd()),l)}}
@@ -1913,7 +1913,7 @@ class ArenaPerformance {
   }
   apply(){
     /* resolução dinâmica: o jogo aplica a escala sobre o nível gráfico escolhido */
-    window.__pS=[.80,.90,1][this.level];
+    window.__pS=[.65,.82,1][this.level];
     if(window.__perfApply)window.__perfApply();
   }
   update(dt){
@@ -2037,7 +2037,7 @@ applyHud();initSettings();requestAnimationFrame(loop);
 /* GRAFICOS v2: Baixa / Media / Alta / Ultra */
 (function(){
 const dpr=()=>devicePixelRatio||1;
-const Q=[{sh:0,cl:0,tm:0,std:0,vg:0,an:2,hi:1.05,di:.75,pr:()=>.75},{sh:0,cl:0,tm:0,std:0,vg:0,an:4,hi:1.05,di:.75,pr:()=>Math.min(dpr(),1.35)},{sh:1024,cl:1,tm:.9,std:0,vg:.4,an:8,hi:.9,di:1,pr:()=>Math.min(dpr(),1.6)},{sh:2048,cl:1,tm:.95,std:1,vg:.55,an:16,hi:.75,di:1.15,pr:()=>Math.min(dpr(),2)}];
+const Q=[{sh:0,cl:0,tm:0,std:0,vg:0,an:2,hi:1.05,di:.75,pr:()=>.75},{sh:0,cl:0,tm:0,std:0,vg:0,an:4,hi:1.05,di:.75,pr:()=>Math.min(dpr(),1.35)},{sh:1024,cl:1,tm:.9,std:0,vg:.4,an:8,hi:.9,di:1,pr:()=>Math.min(dpr(),1.6)},{sh:2048,cl:1,tm:.95,std:1,vg:.55,an:8,hi:.75,di:1.15,pr:()=>Math.min(dpr(),2)}];
 const hemi=S.children.find(o=>o.isHemisphereLight)||{intensity:1};
 const skyU={sun:{value:new T.Vector3(20,40,10).normalize()},cloud:{value:0},time:{value:0}};
 const fsh='varying vec3 vD;uniform vec3 sun;uniform float cloud,time;'+
@@ -2053,7 +2053,7 @@ sky.renderOrder=-10;sky.frustumCulled=false;S.add(sky);
 const vg=document.createElement('div');vg.style.cssText='position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,rgba(4,8,28,.7) 100%);opacity:0;transition:opacity .3s';$('c').after(vg);
 const blobs=E.map(e=>{const b=new T.Mesh(new T.CircleGeometry(.62,20),new T.MeshBasicMaterial({color:0,transparent:true,opacity:.38,depthWrite:false}));b.rotation.x=-Math.PI/2;b.userData={blob:1,e,on:1};b.renderOrder=1;S.add(b);return b});
 const allMats=f=>{const seen=new Set();S.traverse(o=>{const m=o.material;if(!m)return;(Array.isArray(m)?m:[m]).forEach(x=>{if(!seen.has(x)){seen.add(x);f(x)}})})};
-function setShadows(size){if(!size){R.shadowMap.autoUpdate=true;R.shadowMap.enabled=false;dl.castShadow=false;return}R.shadowMap.enabled=true;R.shadowMap.autoUpdate=size>=2048&&(SET.fcap||60)<=60;R.shadowMap.needsUpdate=true;R.shadowMap.type=size>=2048?T.PCFSoftShadowMap:T.PCFShadowMap;const c=dl.shadow.camera;c.left=-60;c.right=60;c.top=48;c.bottom=-48;c.near=1;c.far=140;c.updateProjectionMatrix();dl.shadow.mapSize.set(size,size);dl.shadow.bias=-.0004;dl.shadow.normalBias=.03;dl.castShadow=true;if(dl.shadow.map){dl.shadow.map.dispose();dl.shadow.map=null}}
+function setShadows(size){if(!size){R.shadowMap.autoUpdate=true;R.shadowMap.enabled=false;dl.castShadow=false;return}R.shadowMap.enabled=true;R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true;R.shadowMap.type=size>=2048?T.PCFSoftShadowMap:T.PCFShadowMap;const c=dl.shadow.camera;c.left=-60;c.right=60;c.top=48;c.bottom=-48;c.near=1;c.far=140;c.updateProjectionMatrix();dl.shadow.mapSize.set(size,size);dl.shadow.bias=-.0004;dl.shadow.normalBias=.03;dl.castShadow=true;if(dl.shadow.map){dl.shadow.map.dispose();dl.shadow.map=null}}
 function shadowFlags(on){S.traverse(o=>{if(!o.isMesh||o===sky||o.userData.blob)return;if(o===gr||o===fl){o.castShadow=false;o.receiveShadow=on;return}const m=Array.isArray(o.material)?o.material[0]:o.material;if(m&&(m.transparent||m.depthWrite===false||m.blending===T.AdditiveBlending)){o.castShadow=false;return}o.castShadow=on;o.receiveShadow=on})}
 let fN=0,drs=1,drop=0,lastG=0,mAcc=0,mCnt=0,mGood=0,mBad=0,refI=1000/60,lt=0,lastAdj=0,pAvg=0,pDrs=1,nDrs=0,slowN=0;
 const lv0=()=>Math.max(0,(SET.q|0)-drop);
@@ -2080,7 +2080,7 @@ window.__mergeStatic=function(list,parent){
   for(const m of ch){parent.remove(m);m.geometry.dispose()}gone+=ch.length;made++}}
  window.__mrg=(window.__mrg||0)+gone-made;return gone-made};
 const _rd=R.render.bind(R);R.render=function(s,c){{const lb=window.__lobE||(window.__lobE=document.getElementById('lob')),ts=window.__tselE||(window.__tselE=document.getElementById('tsel'));if((lb&&lb.style.display!=='none')||(ts&&ts.style.display==='flex'))return}if(window.__BXL&&!window.__bxD&&!window.TRN&&(!window.MAPMG||window.MAPMG.cur()==='main')){window.__bxD=1;try{window.__mergeStatic(window.__BXL,S)}catch(e){console.error('merge',e)}}mon();if(R.shadowMap.enabled&&!R.shadowMap.autoUpdate){const now=performance.now();R.shadowMap.needsUpdate=now-(window.__shadowLast||0)>=50;if(R.shadowMap.needsUpdate)window.__shadowLast=now;}sky.position.copy(c.position);skyU.time.value=performance.now()/1000;for(const b of blobs){const e=b.userData.e;b.visible=!!b.userData.on&&e.alive&&(e.p||e.m.visible!==false);if(b.visible){b.position.set(e.x,.03,e.z);const k=Math.max(.4,1-Math.min(e.y||0,2)*.25);b.scale.set(k,k,k)}}const q0=performance.now();_rd(s,c);const q1=performance.now();window.__cpu=(window.__cpu||0)*.9+((q1-(window.__lt0||q0))*.1);window.__rnd=(window.__rnd||0)*.9+(q1-q0)*.1};
-const rf=()=>SET.res?([1,1,.75,.5][SET.res|0]||1):(SET.q===0?Math.min(1,window.__pS||1):Math.max(.90,window.__pS||1));window.__perfApply=function(){drs=rf();try{R.setPixelRatio(Q[lv0()].pr()*drs);rs()}catch(e){}};window.__refFPS=()=>1000/refI;window.applyQ=function(){drop=0;drs=rf();gfx(lv0())};drs=rf();
+const rf=()=>SET.res?([1,1,.75,.5][SET.res|0]||1):(SET.q===0?Math.min(1,window.__pS||1):Math.max(.65,window.__pS||1));window.__perfApply=function(){drs=rf();try{R.setPixelRatio(Q[lv0()].pr()*drs);rs()}catch(e){}};window.__refFPS=()=>1000/refI;window.applyQ=function(){drop=0;drs=rf();gfx(lv0())};drs=rf();
 gfx(lv0());
 })();
 </script>
@@ -2229,7 +2229,7 @@ h1.lxh .c::before{background:linear-gradient(#2dd8ff,#2dd8ff);-webkit-background
 #lxtip{font-size:.8em;color:#aebbe0;letter-spacing:.08em;min-height:1.3em;transition:opacity .5s;text-shadow:0 1px 3px #000}
 #lob #rl{margin:0;width:100%}#lob #rll{max-height:clamp(3.2em,15vh,9em)}
 @media (max-aspect-ratio:1/1){#lob .vsbox.lx{height:auto;max-height:98vh;overflow:auto}.lx-grid{grid-template-columns:1fr}.lx-mid{order:-1}.lx-tiles,#lob .lxsilw{display:none}.lx-ch{top:0}#lob h1.lxh{font-size:min(10vw,52px)}.lx-top{flex-wrap:wrap}}
-</style><div class="vsbox lx"><div class="lx-top"><div class="pvtag">ONLINE · 5 CONTRA 5 · v570</div><div class="sn" id="lxseason"></div></div>
+</style><div class="vsbox lx"><div class="lx-top"><div class="pvtag">ONLINE · 5 CONTRA 5 · v575</div><div class="sn" id="lxseason"></div></div>
 <div class="lx-grid"><div class="lx-col L"><label>JOGADOR</label><div class="pvf vb"><input id="lbn" placeholder="SEU NOME" maxlength="14" autocomplete="off"><i id="vfb"></i></div><div class="lx-card" id="lxacc"></div><div id="plp"></div><div id="frl"></div><div class="lx-tiles"><div><b>5 × 5</b><span>MODO</span></div><div><b>9</b><span>RODADAS · 1º A 5</span></div><div><b>4:00</b><span>POR RODADA</span></div><div><b>5</b><span>ARMAS</span></div></div></div>
 <div class="lx-mid"><svg class="lx-ch" viewBox="0 0 200 200"><g fill="none" stroke="#fff" stroke-width="1.5"><circle cx="100" cy="100" r="74"/><circle cx="100" cy="100" r="52" stroke-dasharray="4 8"/><circle cx="100" cy="100" r="6"/></g><g stroke="#ffd23f" stroke-width="3"><path d="M100 4v34M100 162v34M4 100h34M162 100h34"/></g></svg>
 <h1 class="lxh"><span class="a">ARENA</span><span class="c" data-t="CRÍTICA">CRÍTICA</span></h1><div class="lx-sub">TIRO TÁTICO · MULTIPLAYER</div><div class="vsm">VS<i class="a"></i><i class="c"></i></div><button id="lbg">JOGUE COM SEUS AMIGOS</button><button id="rkb" type="button">🏆 RANQUEADO</button><div id="lxsec"><button id="shopb" type="button">🛒 LOJA</button><button id="msb" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="#2a1600" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18v11H3zM2 5h20v4H2zM12 5v15"/><path d="M12 5c-2-4-6-3-5 0M12 5c2-4 6-3 5 0"/></svg>MISSÕES<span class="bd"></span></button><button id="invb" type="button"><svg class="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7V5a4 4 0 018 0v2"/><rect x="4" y="7" width="16" height="14" rx="4"/><path d="M4 14h16M10 14v2h4v-2"/></svg>INVENTÁRIO</button><button id="lbo" type="button">🎯 ÁREA DE TREINO</button></div><div id="lxsec2"><button id="infb" type="button"><svg class="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.4a2.9 2.9 0 115 2c-.9.7-2.2 1.2-2.2 2.6M12 17.4v.1"/></svg>COMO JOGAR</button><button id="pwab" type="button" style="display:none">📲 BAIXAR</button></div><div id="lbs"></div></div>
@@ -2562,7 +2562,7 @@ b.textContent='📲 BAIXAR';if(!stand())b.style.display='flex';
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;if(!stand())b.style.display='flex'});
 const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
 function guide(){let o=document.getElementById('pwag');if(o){o.remove();return}o=document.createElement('div');o.id='pwag';o.style.cssText='position:fixed;inset:0;z-index:99999;background:#000b;display:flex;align-items:center;justify-content:center;pointer-events:auto';
- o.innerHTML='<div style="max-width:min(92vw,420px);background:#0d1226;border:2px solid #ffd23f;border-radius:14px;padding:18px 20px;color:#fff;font:600 15px/1.5 system-ui,sans-serif"><div style="font-weight:900;color:#ffd23f;letter-spacing:.1em;margin-bottom:8px">📲 INSTALAR O JOGO</div>'+(ios?'1) Toque em <b>Compartilhar</b> (quadrado com seta).<br>2) Toque em <b>Adicionar à Tela de Início</b>.<br>3) Confirme.':'1) Abra este link no <b>Chrome</b> (não dentro do WhatsApp, Instagram etc.).<br>2) Toque nos <b>3 pontinhos ⋮</b>.<br>3) Toque em <b>Instalar app</b> (ou Adicionar à tela inicial).<br>4) Confirme em <b>INSTALAR</b>.')+'<br><br>Depois abra pelo <b>ícone Arena Crítica</b>: tela cheia!<div style="text-align:center;margin-top:12px"><u style="text-decoration:none;display:inline-block;background:#ffd23f;color:#000;font-weight:900;padding:8px 26px;border-radius:99px;cursor:pointer">OK</u></div></div>';
+ o.innerHTML='<div style="max-width:min(92vw,420px);background:#0d1226;border:2px solid #ffd23f;border-radius:14px;padding:18px 20px;color:#fff;font:600 15px/1.5 system-ui,sans-serif"><div style="font-weight:900;color:#ffd23f;letter-spacing:.1em;margin-bottom:8px">📲 INSTALAR O JOGO</div>'+(ios?'1) Toque em <b>Compartilhar</b> (quadrado com seta).<br>2) Toque em <b>Adicionar à Tela de Início</b>.<br>3) Confirme.':'1) Baixe o <b>Firefox</b> na Play Store (mais FPS em alguns celulares).<br>2) Abra este link no <b>Firefox</b> (não dentro do WhatsApp, Instagram etc.).<br>3) Toque nos <b>3 pontinhos ⋮</b>.<br>4) Toque em <b>Instalar</b> (ou Adicionar à tela inicial).<br>5) Confirme.')+'<br><br>Depois abra pelo <b>ícone Arena Crítica</b>: tela cheia!<div style="text-align:center;margin-top:12px"><u style="text-decoration:none;display:inline-block;background:#ffd23f;color:#000;font-weight:900;padding:8px 26px;border-radius:99px;cursor:pointer">OK</u></div></div>';
  o.onclick=function(){o.remove()};document.body.appendChild(o)}
 b.onclick=()=>{if(dp){dp.prompt();dp.userChoice.finally(()=>{dp=null;b.style.display='none'})}else guide()};
 addEventListener('appinstalled',()=>{b.style.display='none'});
@@ -3104,34 +3104,6 @@ SKX.s_chefe=u=>{const M=sxMats();if(!M.camo)SKX._def(u);if(!M._cs)M._cs={shoe:ne
  mk(new T.BoxGeometry(.1,.03,.018),M.lap,.2,.16,.245,null,[0,.5,0]);mk(new T.BoxGeometry(.1,.03,.018),M.lap,-.2,.16,.245,null,[0,-.5,0]);
  mk(new T.BoxGeometry(.07,.012,.012),M.shirt,.19,.5,.23,null,[0,.4,0]);
  mk(new T.SphereGeometry(.275,28,14,0,PI*2,0,PI*.5),M.bere,.03,1.065,-.01,[1,.7,1.05],[0,0,-.12]);mk(cyl(.28,.28,.035,28),M.bere,.015,1.062,-.01,[1,1,1.05],[0,0,-.08]);mk(cyl(.012,.014,.05,8),M.bere,.04,1.265,-.01,null,[0,0,-.12]);
- return out};
-SKX._chefeOld=u=>{const M=sxMats(),PI=Math.PI,out=[],mk=(par,ge,m,x,y,z,sc,rot)=>{const o=new T.Mesh(ge,m);o.position.set(x,y,z);if(sc)o.scale.set(sc[0],sc[1],sc[2]);if(rot)o.rotation.set(rot[0],rot[1],rot[2]);out.push([par,o]);return o},ub=u.ub,aA=[ub.children[0],ub.children[1]],lg=[u.lL,u.lR];
- if(!M.mask){M.mask=new T.MeshPhongMaterial({color:0x0b0b0d,shininess:4,specular:0x080808});M.glove=new T.MeshPhongMaterial({color:0x0f0f11,shininess:60,specular:0x555555});M.shoe=new T.MeshPhongMaterial({color:0x070708,shininess:120,specular:0xaaaaaa});M.sole=new T.MeshPhongMaterial({color:0x1a1a1c,shininess:10})}
- const cyl=(a,b,h,n)=>new T.CylinderGeometry(a,b,h,n||24),sph=(r,n)=>new T.SphereGeometry(r,n||20,16);
- /* tronco */
- mk(ub,cyl(.37,.33,.8,30),M.wool,0,.4,0,[1,1,.72]);mk(ub,cyl(.33,.375,.2,30),M.wool,0,.06,0,[1,1,.75]);mk(ub,cyl(.375,.375,.02,30),M.lap,0,-.03,0,[1,1,.75]);
- mk(ub,sph(.2,22),M.wool,.3,.7,0,[.95,.7,1.15]);mk(ub,sph(.2,22),M.wool,-.3,.7,0,[.95,.7,1.15]);
- mk(ub,cyl(.075,.04,.52,4),M.shirt,0,.52,.262,[1,1,.22]);
- mk(ub,new T.BoxGeometry(.05,.07,.02),M.shirt,.05,.8,.225,null,[.35,0,-.5]);mk(ub,new T.BoxGeometry(.05,.07,.02),M.shirt,-.05,.8,.225,null,[.35,0,.5]);
- mk(ub,cyl(.03,.017,.4,4),M.tie,0,.48,.272,[1,1,.3]);mk(ub,sph(.03,12),M.tie,0,.71,.268,[1,.8,.7]);
- mk(ub,new T.BoxGeometry(.055,.36,.02),M.lap,.1,.58,.268,null,[0,.12,-.3]);mk(ub,new T.BoxGeometry(.055,.36,.02),M.lap,-.1,.58,.268,null,[0,-.12,.3]);
- mk(ub,sph(.013,8),M.btn,0,.26,.272);mk(ub,sph(.013,8),M.btn,0,.19,.275);
- mk(ub,new T.BoxGeometry(.1,.03,.018),M.lap,.2,.16,.272,null,[0,.5,0]);mk(ub,new T.BoxGeometry(.1,.03,.018),M.lap,-.2,.16,.272,null,[0,-.5,0]);
- mk(ub,new T.BoxGeometry(.07,.012,.012),M.shirt,.19,.5,.25,null,[0,.4,0]);
- /* pescoço e cabeça (máscara preta) */
- mk(ub,cyl(.085,.095,.16,16),M.mask,0,.86,0);mk(ub,cyl(.1,.105,.035,20),M.shirt,0,.805,0);
- mk(ub,sph(.2,26),M.mask,0,.99,0,[.95,1.1,1]);mk(ub,sph(.04,12),M.mask,0,.965,.2,[1,.9,.8]);mk(ub,sph(.1,16),M.mask,0,.905,.07,[1,.7,1]);
- for(const sx of[-1,1]){mk(ub,new T.BoxGeometry(.105,.058,.014),M.lens,sx*.078,.997,.2,null,[0,sx*.42,0]);
-  mk(ub,new T.BoxGeometry(.112,.008,.006),M.gold,sx*.078,1.03,.205,null,[0,sx*.42,0]);mk(ub,new T.BoxGeometry(.112,.008,.006),M.gold,sx*.078,.965,.205,null,[0,sx*.42,0]);
-  mk(ub,cyl(.006,.006,.2,6),M.lens,sx*.172,1.0,.085,null,[PI/2,0,sx*.05])}
- mk(ub,new T.BoxGeometry(.03,.008,.012),M.gold,0,1.0,.208);
- /* boina */
- mk(ub,new T.SphereGeometry(.275,28,14,0,PI*2,0,PI*.5),M.bere,.03,1.065,-.01,[1,.7,1.05],[0,0,-.12]);mk(ub,cyl(.28,.28,.035,28),M.bere,.015,1.062,-.01,[1,1,1.05],[0,0,-.08]);mk(ub,cyl(.012,.014,.05,8),M.bere,.04,1.265,-.01,null,[0,0,-.12]);
- /* braços */
- aA.forEach((a,i)=>{const sg=i?-1:1;mk(a,cyl(.118,.088,.62,20),M.wool,0,-.31,0);mk(a,sph(.125,18),M.wool,0,0,0,[1,.95,1]);mk(a,cyl(.092,.092,.04,18),M.shirt,0,-.625,0);mk(a,sph(.08,14),M.glove,0,-.68,.01,[1,1.15,1.1]);if(!i)mk(a,cyl(.096,.096,.016,18),M.gold,0,-.585,0)});
- /* pernas */
- lg.forEach((l,i)=>{const k=l.userData.k;mk(l,cyl(.165,.128,.42,22),M.wool,0,-.21,0);mk(k,sph(.128,16),M.wool,0,0,0);mk(k,cyl(.126,.098,.38,20),M.wool,0,-.19,0);
-  mk(k,sph(.1,18),M.shoe,0,-.35,.09,[1.05,.55,2.1]);mk(k,new T.BoxGeometry(.2,.03,.46),M.sole,0,-.39,.085);mk(k,sph(.06,10),M.shoe,0,-.33,.01,[1,.9,1])});
  return out};
 SKX._def=(u,sl)=>{sl=1;const M=sxMats(),PI=Math.PI,out=[],mk=(par,ge,m,x,y,z,sc,rot)=>{const o=new T.Mesh(ge,m);o.position.set(x,y,z);if(sc)o.scale.set(sc[0],sc[1],sc[2]);if(rot)o.rotation.set(rot[0],rot[1],rot[2]);out.push([par,o]);return o},ub=u.ub,aA=[ub.children[0],ub.children[1]],lg=[u.lL,u.lR];
  if(!M.camo){const PM=(c,s)=>new T.MeshPhongMaterial({color:c,shininess:s||14,specular:0x181818});
@@ -6591,6 +6563,29 @@ document.addEventListener('click',function(e){var t=e.target;if(!t||!t.closest)r
 #inf .btn{position:absolute;right:2%;bottom:2%;width:42px;height:42px;border-radius:50%;border:3px solid var(--hc);background:#0008;display:flex;align-items:center;justify-content:center;font:800 7px system-ui;animation:ifpulse 1.4s infinite;box-sizing:border-box}
 #inf.inin{z-index:2147483300;align-items:flex-end;padding-bottom:2.5vh;background:transparent;pointer-events:none}#inf.inin .ifp{pointer-events:auto;height:80vh;width:min(96vw,980px);background:linear-gradient(160deg,#101536c4,#07091cc4)}#inf.inin .ifx{display:none}#inf.inin .ifi{overflow-y:auto;max-height:100%}#inf.inin .ifs{padding:6px 52px 26px}#inf.inin h3{font-size:clamp(24px,7vh,44px)}#inf.inin .ifk{font-size:clamp(11px,2.6vh,15px)}#inf.inin .ifb{font-size:clamp(12px,3.3vh,19px);padding:9px 13px}#inf.inin .ifb>b:first-child{font-size:clamp(11px,2.8vh,15px)}#inf.inin .ifph{width:min(100%,190px)}#inf.inin .ifv{width:34%}#inf.inin .ico{width:min(100%,170px)}#inf.inin .btn{width:56px;height:56px;font-size:10px}
 @media (max-height:340px){#inf .ifs{padding:8px 50px 28px}#inf .ifb{padding:4px 8px;margin:3px 0}}
+
+#inf .ifo{list-style:none;margin:6px 0 0;padding:0;counter-reset:s}
+#inf .ifo li{counter-increment:s;display:flex;gap:9px;align-items:flex-start;margin:4px 0;font:500 clamp(10px,2.5vh,13px)/1.3 system-ui;background:#ffffff0f;border-radius:8px;padding:5px 9px}
+#inf .ifo li:before{content:counter(s);flex:none;width:20px;height:20px;border-radius:50%;background:var(--hc,#ffd23f);color:#111;font:800 12px/20px system-ui;text-align:center}
+#inf .ifo b{color:var(--hc,#ffd23f)}
+#inf .ifnt{margin-top:6px;font:600 clamp(10px,2.4vh,12px)/1.3 system-ui;color:#ffe48a;border-left:3px solid #ffd23f;padding:2px 8px;background:#ffd23f14;border-radius:0 6px 6px 0}
+#inf.inin .ifo li{font-size:clamp(12px,3.2vh,17px)}#inf.inin .ifnt{font-size:clamp(11px,2.8vh,15px)}
+#inf .ps{position:absolute;inset:0;padding:10px 8px;display:flex;flex-direction:column;gap:9px}
+#inf .ps .sb{background:#232a5c;border-radius:18px;padding:6px 9px;font:600 9px system-ui;display:flex;gap:6px;align-items:center;color:#dfe5ff}
+#inf .ps .ty{display:inline-block;overflow:hidden;white-space:nowrap;width:0;animation:ifty 5s steps(7) infinite}
+#inf .ps .rw{display:flex;gap:8px;align-items:center;font:700 10px system-ui;margin-top:6px}
+#inf .ps .rw small{display:block;font:500 8px system-ui;opacity:.65;margin-top:1px}
+#inf .ps .ib{background:#ffd23f;color:#111;border-radius:14px;padding:6px;text-align:center;font:800 9px system-ui;animation:ifbtn 5s infinite}
+#inf .ps .pg{height:4px;border-radius:3px;background:#ffffff22;overflow:hidden}
+#inf .ps .pg i{display:block;height:100%;width:0;background:#6bff8f;animation:ifpgb 5s infinite}
+#inf .ps .ok{text-align:center;font:800 9px system-ui;color:#6bff8f;opacity:0;animation:ifok 5s infinite}
+#inf .gz{width:min(100%,150px)}
+#inf .gz .nd{transform-origin:60px 62px;animation:iffps 3.6s ease-in-out infinite}
+@keyframes ifty{0%{width:0}30%,100%{width:7ch}}
+@keyframes ifbtn{0%,35%{transform:scale(1);opacity:.55}45%,60%{transform:scale(1.08);opacity:1}70%,100%{transform:scale(1);opacity:.4}}
+@keyframes ifpgb{0%,60%{width:0}95%,100%{width:100%}}
+@keyframes ifok{0%,92%{opacity:0}96%,100%{opacity:1}}
+@keyframes iffps{0%,100%{transform:rotate(-62deg)}50%{transform:rotate(58deg)}}
 </style>
 <div id="inf"><div class="ifp"><button class="ifx" id="ifx" type="button">✕</button><button class="ifa l" id="ifl" type="button">‹</button><button class="ifa r" id="ifr" type="button">›</button><div class="ift" id="ift"></div><div class="ifd" id="ifd"></div></div></div>
 <script>(function(){
@@ -6607,10 +6602,12 @@ var G=[{a:'a-dash',tip:['Toque no <b>botão redondo</b> (ou tecla Z/X) para dar 
 {a:'',tip:['Toque no <b>botão redondo</b> para soltar um <b>drone de ataque</b>: ele te segue por 8 s e atira nos inimigos que ele consegue ver.','Recarga: 25 s. O dano é pequeno, mas constante.'],ut:['O anel carrega em <b>50 segundos</b>. Com ele cheio, toque para soltar o <b>drone da náusea</b>: a tela de <b>todos os inimigos vivos</b> vai escurecendo aos poucos por <b>10 s</b> (sem ficar preta).']},
 {a:'',tip:['Mire num aliado e toque no <b>botão redondo</b> para lançar o <b>dardo curativo</b>: ele recupera <b>55 de vida</b> e <b>10 de colete</b>, até 45 m de distância.','Precisa de um aliado na mira. Recarga: 30 s.'],ut:['Com o anel <b>100% cheio</b>, toque para <b>reviver</b> o último aliado que morreu neste round, no lugar onde ele caiu, com <b>90 de vida</b> e 40 de colete. O anel carrega em <b>1 minuto</b> e só dá para usar <b>1 vez por round</b>.']}];
 function sv(i,col,s){return '<svg viewBox="0 0 24 24" fill="none" stroke="'+col+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+i+'</svg>'}
-var S=[];
-S.push('<div class="ifs" style="--hc:#ffd23f"><div class="ifv"><div class="ifph" id="ifph" data-s="0"><div class="bar"><span>LOBBY · ARENA CRÍTICA</span><em>☰</em></div><div class="scr" id="ifsc">Entre no lobby do jogo</div><div class="mn"><div>▶ JOGAR</div><div>👥 AMIGOS</div><div class="h">📲 BAIXAR O JOGO</div><div>🛒 LOJA</div></div><div class="dg">Instalar Arena Crítica?<u>INSTALAR</u></div><div class="ic">🎯</div><div class="full">ARENA CRÍTICA<br>TELA CHEIA</div></div></div><div class="ifi"><h3>COMO JOGAR EM TELA CHEIA</h3><div class="ifk">1 / '+(H.length+1)+' · VÍDEO RÁPIDO · DESLIZE PARA O LADO →</div><div class="ifb"><b>É SÓ APERTAR O BOTÃO</b>1) Vá ao <b>lobby</b> do jogo.<br>2) Toque no botão <b>📲 BAIXAR O JOGO</b>.<br>3) Confirme em <b>INSTALAR</b>.</div><div class="ifb"><b>PRONTO!</b>Abra pelo <b>ícone Arena Crítica</b> na tela inicial: o jogo abre em <b>tela cheia</b>, sem barra do navegador.<br><small>Se o botão não aparecer, o jogo já está instalado (ou use ⋮ → Instalar app no Chrome).</small></div></div></div>');
+var S=[],TOT=H.length+3;
+S.push('<div class="ifs" style="--hc:#ffd23f"><div class="ifv"><div class="ifph"><div class="ps"><div class="sb"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#dfe5ff" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg><span class="ty">Firefox</span></div><div class="rw"><svg width="34" height="34" viewBox="0 0 40 40"><defs><linearGradient id="fxg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb02e"/><stop offset=".55" stop-color="#ff4b3a"/><stop offset="1" stop-color="#7a3df0"/></linearGradient></defs><circle cx="20" cy="20" r="18" fill="url(#fxg)"/><path d="M12 22c0-6 4-10 9-10-2 2-2 4 0 5 3 1 6 0 7 3-1 5-5 8-10 8-4 0-6-3-6-6z" fill="#fff" opacity=".9"/></svg><div>Firefox<small>Mozilla</small></div></div><div class="ib">Instalar</div><div class="pg"><i></i></div><div class="ok">PRONTO · ABRIR</div></div></div></div><div class="ifi"><h3>PASSO 1 · BAIXE O FIREFOX</h3><div class="ifk">1 / '+TOT+' · BAIXAR O NAVEGADOR · DESLIZE →</div><ol class="ifo"><li><span>Abra a <b>Play Store</b> no seu celular.</span></li><li><span>Na busca, digite <b>Firefox</b> (o oficial é da <b>Mozilla</b>).</span></li><li><span>Toque em <b>Instalar</b> e espere terminar.</span></li><li><span>Toque em <b>Abrir</b>. É grátis.</span></li></ol></div></div>');
+S.push('<div class="ifs" style="--hc:#ffd23f"><div class="ifv"><div class="ifph" id="ifph" data-s="0"><div class="bar"><span>FIREFOX</span><em>⋮</em></div><div class="scr" id="ifsc">Abra o jogo no Firefox</div><div class="mn"><div>Nova aba</div><div>Configurações</div><div class="h" style="position:static;pointer-events:auto">Instalar</div><div>Compartilhar</div></div><div class="dg">Adicionar Arena Crítica à tela inicial?<u>ADICIONAR</u></div><div class="ic">🎯</div><div class="full">ARENA CRÍTICA<br>TELA CHEIA</div></div></div><div class="ifi"><h3>PASSO 2 · JOGO NA TELA INICIAL</h3><div class="ifk">2 / '+TOT+' · INSTALAR O JOGO · DESLIZE →</div><ol class="ifo"><li><span>No <b>Firefox</b>, abra o endereço <b>'+location.host+'</b>.</span></li><li><span>Toque nos <b>3 pontinhos ⋮</b> do menu do Firefox.</span></li><li><span>Toque em <b>Instalar</b> (ou <b>Adicionar à tela inicial</b>).</span></li><li><span>Confirme em <b>Adicionar</b>.</span></li></ol><div class="ifnt">Depois, abra sempre pelo <b>ícone Arena Crítica</b>: o jogo abre em tela cheia, sem a barra do navegador.</div></div></div>');
+S.push('<div class="ifs" style="--hc:#6bff8f"><div class="ifv"><svg class="gz" viewBox="0 0 120 80"><path d="M12 68A48 48 0 0 1 108 68" fill="none" stroke="#ffffff22" stroke-width="10" stroke-linecap="round"/><path d="M12 68A48 48 0 0 1 60 20" fill="none" stroke="#ff5a6a" stroke-width="10" stroke-linecap="round"/><path d="M60 20A48 48 0 0 1 108 68" fill="none" stroke="#6bff8f" stroke-width="10" stroke-linecap="round"/><g class="nd"><path d="M60 62L60 24" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></g><circle cx="60" cy="62" r="6" fill="#fff"/><text x="60" y="78" text-anchor="middle" font-family="system-ui" font-weight="800" font-size="11" fill="#ffd23f">FPS</text></svg></div><div class="ifi"><h3>POR QUE O FIREFOX?</h3><div class="ifk">3 / '+TOT+' · MAIS FPS, JOGO MAIS SUAVE · DESLIZE →</div><div class="ifb"><b>O QUE MUDA</b>Em alguns celulares o Firefox roda o jogo com <b>mais FPS</b> que o Chrome. Mais FPS = movimento mais suave e mira mais precisa.</div><div class="ifb"><b>TESTE NO SEU CELULAR</b>1) Em <b>Configurações</b>, ligue <b>Mostrar FPS</b>.<br>2) Jogue uma partida no <b>Chrome</b> e veja o FPS.<br>3) Jogue outra no <b>Firefox</b> e compare.<br>4) Fique com o que der mais FPS.</div></div></div>');
 H.forEach(function(h,i){var g=G[i]||{tip:[],ut:[]},ac=g.a?' '+g.a:'';
-S.push('<div class="ifs" style="--hc:'+h.c+'"><div class="ifv"><div class="ico'+ac+'">'+sv(IC0[i],h.c)+'</div><div class="btn" style="color:'+h.c+'">HAB</div></div><div class="ifi"><h3 style="color:'+h.c+'">'+h.n+'</h3><div class="ifk">'+(i+2)+' / '+(H.length+1)+' · COMO USAR AS HABILIDADES</div><div class="ifb"><b>HABILIDADE · '+h.s.toUpperCase()+'</b>'+g.tip.join('<br>')+'</div><div class="ifb"><b>ULTIMATE · '+h.u.toUpperCase()+'</b>'+g.ut.join('<br>')+'</div></div></div>')});
+S.push('<div class="ifs" style="--hc:'+h.c+'"><div class="ifv"><div class="ico'+ac+'">'+sv(IC0[i],h.c)+'</div><div class="btn" style="color:'+h.c+'">HAB</div></div><div class="ifi"><h3 style="color:'+h.c+'">'+h.n+'</h3><div class="ifk">'+(i+4)+' / '+TOT+' · COMO USAR AS HABILIDADES</div><div class="ifb"><b>HABILIDADE · '+h.s.toUpperCase()+'</b>'+g.tip.join('<br>')+'</div><div class="ifb"><b>ULTIMATE · '+h.u.toUpperCase()+'</b>'+g.ut.join('<br>')+'</div></div></div>')});
 T.innerHTML=S.join('');
 D.innerHTML=S.map(function(_,i){return '<i data-i="'+i+'"></i>'}).join('');
 var n=S.length,cur=0;
@@ -6619,7 +6616,7 @@ function go(i){i=Math.max(0,Math.min(n-1,i));T.scrollTo({left:i*T.clientWidth,be
 T.addEventListener('scroll',function(){mark()},{passive:true});
 document.getElementById('ifl').onclick=function(){go(cur-1)};document.getElementById('ifr').onclick=function(){go(cur+1)};
 [].forEach.call(D.children,function(d){d.onclick=function(){go(+d.dataset.i)}});
-var st=0,vt=null,ph=document.getElementById('ifph'),sc=document.getElementById('ifsc'),TX=['Entre no lobby do jogo','Procure o botão 📲 BAIXAR O JOGO','Toque em 📲 BAIXAR O JOGO','Confirme em INSTALAR','O ícone aparece na tela inicial','Abra pelo ícone: tela cheia!'];
+var st=0,vt=null,ph=document.getElementById('ifph'),sc=document.getElementById('ifsc'),TX=['Abra o jogo no Firefox','Toque no menu ⋮','Toque em Instalar','Confirme em ADICIONAR','O ícone aparece na tela inicial','Abra pelo ícone: tela cheia!'];
 function vid(){st=(st+1)%6;ph.dataset.s=st;sc.textContent=st<4?TX[st]:'';if(st>=4)sc.textContent=''}
 function open(){root.classList.add('on');mark();st=-1;vid();clearInterval(vt);vt=setInterval(vid,2300);try{localStorage.setItem('acInfo','1')}catch(e){}}
 function close(){root.classList.remove('on');clearInterval(vt)}
