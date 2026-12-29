@@ -47,6 +47,7 @@ function staticGet(f) {
 }
 const server = http.createServer((req, res) => {
   if (req.url === '/health') { res.end('ok'); return; }
+  if (req.url.startsWith('/admin/p') || req.url.startsWith('/admin/api')) { admPanel(req, res); return; }
   if (req.url.startsWith('/admin')) { adminRoute(req, res); return; }
   if (req.url.startsWith('/push/')) { pushRoute(req, res); return; }
   let p = decodeURIComponent(req.url.split('?')[0]);
@@ -205,7 +206,7 @@ async function authMsg(ws, m) {
   if (m.t === 'cfg') return out({ t: 'cfg', gid: GOOGLE_ID, season: seasonId(), days: seasonDays() });
   if (m.t === 'lbx') return out(hpView(m.tok));
   if (m.t === 'lb') { const L = leaderboard(m.tok); return out({ t: 'lb', list: L.list, me: L.me, n: L.n, full: L.full, season: seasonId(), days: seasonDays() }); }
-  if (m.t === 'tok') { const a = byTok.get(String(m.tok || '')); return out(a ? { t: 'auth', ok: 1, tok: m.tok, prof: profOf(a) } : { t: 'auth', ok: 0 }); }
+  if (m.t === 'tok') { const a = byTok.get(String(m.tok || '')); { const b = banInfo(a); if (b) return out({ t: 'autherr', m: banMsg(b) }); } return out(a ? { t: 'auth', ok: 1, tok: m.tok, prof: profOf(a) } : { t: 'auth', ok: 0 }); }
   if (m.t === 'reg') {
     const name = cleanName(m.name), pw = String(m.pw || '');
     if (name.length < 3) return out({ t: 'autherr', m: 'Nome precisa de 3 a 14 caracteres' });
@@ -217,6 +218,7 @@ async function authMsg(ws, m) {
   if (m.t === 'login') {
     const a = byName.get(cleanName(m.name).toLowerCase());
     if (!a || !a.ph || hashPw(String(m.pw || ''), a.salt) !== a.ph) return out({ t: 'autherr', m: 'Nome ou senha incorretos' });
+    { const b = banInfo(a); if (b) return out({ t: 'autherr', m: banMsg(b) }); }
     return out({ t: 'auth', ok: 1, tok: newTok(a), prof: profOf(a) });
   }
   if (m.t === 'glogin') {
@@ -228,6 +230,7 @@ async function authMsg(ws, m) {
       while (byName.has(nm.toLowerCase())) { nm = base.slice(0, 11) + (++i); }
       a = newAcc(nm, { gid: j.sub });
     }
+    { const b = banInfo(a); if (b) return out({ t: 'autherr', m: banMsg(b) }); }
     return out({ t: 'auth', ok: 1, tok: newTok(a), prof: profOf(a) });
   }
   if (m.t === 'srack') { const a = byTok.get(String(m.tok || '')); if (a && a.sr && a.sr.length) { a.sr = []; save(); } return out({ t: 'srok' }); }
@@ -241,6 +244,7 @@ function qRemoveAcc(id) { for (let k = queue.length - 1; k >= 0; k--) if (queue[
 function qDropGrp(grp, note) { for (let k = queue.length - 1; k >= 0; k--) if (queue[k].grp === grp) { const q = queue[k]; queue.splice(k, 1); if (note) qOut(q.ws, note); } }
 function qJoin(ws, m) {
   const a = byTok.get(String(m.tok || '')); if (!a) return qOut(ws, { t: 'autherr', m: 'Entre na sua conta' });
+  { const b = banInfo(a); if (b) return qOut(ws, { t: 'autherr', m: banMsg(b) }); }
   const P = parties.get(partyOf.get(a.id));
   if (P && P.mem.length > 1) {
     if (P.lead !== a.id) return qOut(ws, { t: 'autherr', m: 'Só o líder do grupo pode iniciar a fila ranqueada' });
@@ -909,6 +913,114 @@ function pushRoute(req, res) {
   }
   res.writeHead(404); res.end();
 }
+// ===== MODO ADM (painel web em /admin/p; chave = ADMIN_KEY do Render) =====
+const ADM_FAIL = new Map();
+function admLog(s) { DB.adm = DB.adm || []; DB.adm.unshift({ t: Date.now(), s: String(s).slice(0, 200) }); if (DB.adm.length > 200) DB.adm.length = 200; save(); }
+function banInfo(a) { if (!a || !a.ban) return null; if (a.ban.u && a.ban.u < Date.now()) { delete a.ban; save(); return null; } return a.ban; }
+function muteLeft(a) { return a && a.mu && a.mu > Date.now() ? a.mu - Date.now() : 0; }
+function banMsg(b) { return 'Conta banida ' + (b.u ? 'até ' + new Date(b.u).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : 'permanentemente') + (b.r ? '. Motivo: ' + b.r : ''); }
+function liveOf(a) {
+  const out = new Set();
+  rooms.forEach(r => r.players.forEach(p => { if (!p.bot && p.acct === a && p.ws) out.add(p.ws); }));
+  hubShards.forEach(s => s.pl.forEach((p, w) => { if (p.tok && byTok.get(p.tok) === a) out.add(w); }));
+  const sk = socks.get(a.id); if (sk) sk.forEach(w => out.add(w));
+  return [...out];
+}
+function whereOf(a) {
+  const w = [];
+  rooms.forEach(r => r.players.forEach(p => { if (!p.bot && p.acct === a) w.push(r.ranked ? 'ranqueado' : 'sala ' + r.code); }));
+  hubShards.forEach(s => s.pl.forEach(p => { if (p.tok && byTok.get(p.tok) === a) w.push('praça'); }));
+  if (!w.length && isOn(a.id)) w.push('menu');
+  return w.join(', ');
+}
+function kickAcc(a, msg) { liveOf(a).forEach(w => { try { if (w.readyState === 1) w.send(JSON.stringify({ t: 'err', m: msg || 'Você foi desconectado pela administração' })); setTimeout(() => { try { w.close(); } catch (_) { } }, 150); } catch (_) { } }); }
+function admTell(a, x, who) {
+  const j = JSON.stringify({ t: 'hch', id: 0, n: who || 'ADM', x }), j2 = JSON.stringify({ t: 'chat', id: 0, n: who || 'ADM', tm: 9, x });
+  liveOf(a).forEach(w => { try { if (w.readyState === 1) w.send(hubOf.get(w) ? j : j2); } catch (_) { } });
+}
+function admSay(x, where) {
+  const j = JSON.stringify({ t: 'hch', id: 0, n: 'ADM', x }), j2 = JSON.stringify({ t: 'chat', id: 0, n: 'ADM', tm: 9, x });
+  let n = 0;
+  if (where !== 'rooms') hubShards.forEach(s => s.pl.forEach((_, w) => { try { if (w.readyState === 1) { w.send(j); n++; } } catch (_) { } }));
+  if (where !== 'hub') rooms.forEach(r => r.players.forEach(p => { if (!p.bot && p.ws && p.ws.readyState === 1) { try { p.ws.send(j2); n++; } catch (_) { } } }));
+  return n;
+}
+function admRow(a) {
+  let lv = 0; try { lv = lvOf(a).lv; } catch (_) { }
+  const b = banInfo(a), m = muteLeft(a), w = whereOf(a);
+  return { id: a.id, name: a.name, coins: a.coins | 0, lv, pr: a.pr | 0, inv: (a.inv || []).length, nk: a.nk | 0, on: w, ban: b ? { u: b.u || 0, r: b.r || '' } : null, mu: m ? Date.now() + m : 0, created: a.created || 0 };
+}
+function admHandle(m) {
+  const A = DB.acc, acc = () => A[m.id | 0];
+  switch (m.a) {
+    case 'stats': {
+      let on = new Set(), nb = 0, nm = 0;
+      Object.values(A).forEach(a => { if (whereOf(a)) on.add(a.id); if (banInfo(a)) nb++; if (muteLeft(a)) nm++; });
+      let hp = 0; hubShards.forEach(s => hp += s.pl.size);
+      return { online: on.size, hub: hp, rooms: rooms.size, accs: Object.keys(A).length, bans: nb, mutes: nm, orders: DB.orders.filter(o => o.st === 'claimed').length, ws: wss.clients.size };
+    }
+    case 'players': {
+      const q = String(m.q || '').toLowerCase().trim(); let L = Object.values(A);
+      if (m.f === 'on') L = L.filter(a => whereOf(a)); else if (m.f === 'ban') L = L.filter(banInfo); else if (m.f === 'mu') L = L.filter(muteLeft);
+      if (q) L = L.filter(a => a.name.toLowerCase().includes(q) || String(a.id) === q);
+      L.sort((x, y) => (whereOf(y) ? 1 : 0) - (whereOf(x) ? 1 : 0) || (y.created || 0) - (x.created || 0));
+      return { list: L.slice(0, 60).map(admRow), total: L.length };
+    }
+    case 'cat': return { list: CAT.map(c => ({ id: c.id, n: c.n, k: c.k, p: c.p })) };
+    case 'rooms': return { list: [...rooms.values()].map(r => ({ code: r.code, n: [...r.players.values()].filter(p => !p.bot).length, b: [...r.players.values()].filter(p => p.bot).length, ph: r.phase, rk: r.ranked ? 1 : 0, names: [...r.players.values()].filter(p => !p.bot).map(p => p.name).slice(0, 10) })) };
+    case 'log': return { list: (DB.adm || []).slice(0, 80) };
+  }
+  if (m.a === 'say') { const x = String(m.x || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').trim().slice(0, 120); if (!x) return { e: 'mensagem vazia' }; const n = admSay(x, m.w); admLog('Anúncio (' + (m.w || 'tudo') + '): ' + x); return { ok: 1, n }; }
+  if (m.a === 'giftall') {
+    const n = Math.max(1, Math.min(100000, m.n | 0)); let c = 0;
+    Object.values(A).forEach(a => { if (whereOf(a) || m.all) { a.coins = (a.coins | 0) + n; c++; } });
+    save(); admLog('Presente de ' + n + ' moedas para ' + c + ' contas' + (m.all ? ' (todas)' : ' (online)')); return { ok: 1, n: c };
+  }
+  if (m.a === 'closeroom') {
+    const r = rooms.get(String(m.code || '')); if (!r) return { e: 'sala não existe' };
+    r.players.forEach(p => { if (!p.bot && p.ws) { try { p.ws.send(JSON.stringify({ t: 'err', m: 'Sala encerrada pela administração' })); p.ws.close(); } catch (_) { } } });
+    try { r.dropBots(); r.stop(); } catch (_) { } rooms.delete(r.code); admLog('Sala ' + r.code + ' encerrada'); return { ok: 1 };
+  }
+  const a = acc(); if (!a) return { e: 'conta não encontrada' };
+  const who = a.name + ' #' + a.id;
+  switch (m.a) {
+    case 'ban': {
+      const h = Math.max(0, Math.min(24 * 3650, +m.h || 0)), r = String(m.r || '').replace(/[\u0000-\u001f<>]/g, ' ').slice(0, 80);
+      a.ban = { u: h ? Date.now() + h * 3600e3 : 0, r }; save(); kickAcc(a, banMsg(a.ban)); admLog('BAN ' + who + (h ? ' ' + h + 'h' : ' permanente') + (r ? ' · ' + r : '')); return { ok: 1 };
+    }
+    case 'unban': delete a.ban; save(); admLog('Desbaniu ' + who); return { ok: 1 };
+    case 'mute': { const mi = Math.max(1, Math.min(60 * 24 * 365, +m.m || 10)); a.mu = Date.now() + mi * 60e3; save(); admTell(a, 'Você foi silenciado por ' + mi + ' min pela administração'); admLog('MUTE ' + who + ' ' + mi + ' min'); return { ok: 1 }; }
+    case 'unmute': delete a.mu; save(); admLog('Desmutou ' + who); return { ok: 1 };
+    case 'kick': kickAcc(a, 'Você foi desconectado pela administração'); admLog('Kick ' + who); return { ok: 1 };
+    case 'warn': { const x = String(m.x || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').trim().slice(0, 120); if (!x) return { e: 'mensagem vazia' }; admTell(a, x, 'ADM'); admLog('Aviso para ' + who + ': ' + x); return { ok: 1 }; }
+    case 'coins': { const n = Math.max(-1e6, Math.min(1e6, m.n | 0)); a.coins = Math.max(0, (a.coins | 0) + n); save(); admLog((n >= 0 ? 'Deu ' : 'Tirou ') + Math.abs(n) + ' moedas de ' + who); return { ok: 1, coins: a.coins }; }
+    case 'xp': { const n = Math.max(1, Math.min(1e6, m.n | 0)); gainXp(a, n); save(); admLog('Deu ' + n + ' XP para ' + who); return { ok: 1 }; }
+    case 'item': { const it = String(m.item || ''); if (!CATBY.has(it) && it !== 'nick1' && !/^bpl\d+$/.test(it) && it !== 'bp1') return { e: 'item inválido' }; grant(a, it); admLog('Presente ' + it + ' para ' + who); return { ok: 1 }; }
+    case 'unitem': { const it = String(m.item || ''); a.inv = (a.inv || []).filter(x => x !== it); if (a.eq) Object.keys(a.eq).forEach(k => { if (Array.isArray(a.eq[k])) a.eq[k] = a.eq[k].filter(x => x !== it); else if (a.eq[k] === it) delete a.eq[k]; }); save(); admLog('Removeu ' + it + ' de ' + who); return { ok: 1 }; }
+    case 'rename': {
+      const nn = cleanName(m.name); if (nn.length < 3) return { e: 'nome precisa de 3 a 14 caracteres' };
+      const o = byName.get(nn.toLowerCase()); if (o && o !== a) return { e: 'nome já existe' };
+      byName.delete(a.name.toLowerCase()); const old = a.name; a.name = nn; byName.set(nn.toLowerCase(), a); save(); admLog('Renomeou ' + old + ' para ' + nn); return { ok: 1 };
+    }
+    case 'info': { const r = admRow(a); r.inv = (a.inv || []).map(i => ({ id: i, n: (CATBY.get(i) || {}).n || i })); r.w = a.w | 0; r.l = a.l | 0; r.k = a.k | 0; r.d = a.d | 0; return r; }
+  }
+  return { e: 'ação inválida' };
+}
+function admPanel(req, res) {
+  const J = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+  const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/admin/p') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }); res.end(ADM_HTML); return; }
+  if (u.pathname !== '/admin/api' || req.method !== 'POST') { res.writeHead(404); res.end(); return; }
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), f = ADM_FAIL.get(ip) || { n: 0, u: 0 };
+  if (f.u > Date.now()) return J(429, { e: 'muitas tentativas, aguarde alguns minutos' });
+  const k = String(req.headers['x-admin-key'] || '');
+  const ok = ADMIN_KEY.length >= 8 && k.length === ADMIN_KEY.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(ADMIN_KEY));
+  if (!ok) { f.n++; if (f.n >= 6) { f.u = Date.now() + 10 * 60e3; f.n = 0; } ADM_FAIL.set(ip, f); return J(403, { e: ADMIN_KEY ? 'chave incorreta' : 'defina ADMIN_KEY (8+ caracteres) no Render' }); }
+  ADM_FAIL.delete(ip);
+  let body = ''; req.on('data', c => { body += c; if (body.length > 20000) req.destroy(); });
+  req.on('end', () => { let m; try { m = JSON.parse(body); } catch (_) { return J(400, { e: 'json' }); } try { J(200, admHandle(m || {})); } catch (e) { console.error('adm', e && e.stack || e); J(500, { e: 'erro: ' + (e && e.message) }); } });
+}
+const ADM_HTML = "<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><title>Arena Cr\u00edtica \u00b7 ADM</title>\n<style>\n*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:#0a0d1c;color:#e9edff;padding:0 0 80px}\nheader{position:sticky;top:0;background:#10153099;backdrop-filter:blur(8px);padding:10px 12px;border-bottom:1px solid #2a3260;z-index:5;display:flex;gap:8px;align-items:center}\nh1{font-size:16px;margin:0;flex:1;letter-spacing:1px;color:#ffd23f}\nnav{display:flex;gap:6px;padding:8px 12px;overflow:auto}nav button{flex:none}\nbutton,select,input{font:inherit;border-radius:9px;border:1px solid #2a3260;background:#151a33;color:#eef;padding:9px 12px}\nbutton{cursor:pointer;background:#1d2550}button.p{background:#2a56d6;border-color:#4a76ff}button.d{background:#7a1e2e;border-color:#c0394f}button.g{background:#1f6b3a;border-color:#2fa85a}button.on{outline:2px solid #ffd23f}\n.w{padding:0 12px}.st{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}.st div{background:#151a33;border:1px solid #2a3260;border-radius:10px;padding:8px;text-align:center}.st b{display:block;font-size:19px;color:#ffd23f}.st small{color:#9aa6d6;font-size:11px}\n.c{background:#151a33;border:1px solid #2a3260;border-radius:12px;padding:10px;margin:8px 0}.c b{font-size:16px}.c small{color:#9aa6d6;display:block;margin-top:2px}\n.tg{display:inline-block;font-size:11px;padding:2px 7px;border-radius:99px;margin-right:4px;background:#26306a}.tg.r{background:#8a2336}.tg.o{background:#1f6b3a}.tg.y{background:#8a6a12}\n.row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.row>*{flex:1 1 auto}input{width:100%}.row input{flex:2 1 120px;width:auto}\n#sheet{position:fixed;left:0;right:0;bottom:0;top:8%;background:#0e1330;border-top:2px solid #4a76ff;border-radius:16px 16px 0 0;padding:12px;overflow:auto;display:none;z-index:9}\n#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#ffd23f;color:#111;padding:10px 16px;border-radius:10px;display:none;z-index:20;font-weight:700}\nh3{margin:12px 0 4px;font-size:13px;color:#9aa6d6;letter-spacing:1px}\n</style>\n<div id=\"login\" class=\"w\" style=\"padding-top:60px\"><h1>ARENA CR\u00cdTICA \u00b7 MODO ADM</h1><p>Digite a chave de administrador (ADMIN_KEY do Render).</p><input id=\"k\" type=\"password\" autocomplete=\"off\" placeholder=\"chave\"><div class=\"row\"><button class=\"p\" id=\"go\">ENTRAR</button></div><p id=\"lerr\" style=\"color:#ff6b7d\"></p></div>\n<div id=\"app\" style=\"display:none\">\n<header><h1>MODO ADM</h1><button id=\"out\">Sair</button></header>\n<nav id=\"nav\"></nav>\n<div class=\"w\" id=\"main\"></div>\n</div>\n<div id=\"sheet\"></div><div id=\"toast\"></div>\n<script>\nvar K=sessionStorage.getItem('ak')||'',tab='jog',filt='',CAT=null;\nfunction $(i){return document.getElementById(i)}\nfunction E(t,p,x){var e=document.createElement(t);if(p)for(var k in p){if(k==='c')e.className=p[k];else if(k==='o')e.onclick=p[k];else e[k]=p[k]}if(x!=null)e.textContent=x;return e}\nfunction toast(t){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display='none'},2600)}\nfunction api(o){return fetch('/admin/api',{method:'POST',headers:{'x-admin-key':K,'content-type':'application/json'},body:JSON.stringify(o)}).then(function(r){return r.json().then(function(j){if(r.status===403||r.status===429){throw new Error(j.e||'acesso negado')}return j})})}\nfunction fmt(t){return t?new Date(t).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''}\n$('go').onclick=function(){K=$('k').value;api({a:'stats'}).then(function(){sessionStorage.setItem('ak',K);start()}).catch(function(e){$('lerr').textContent=e.message})};\n$('out').onclick=function(){sessionStorage.removeItem('ak');location.reload()};\nfunction start(){$('login').style.display='none';$('app').style.display='block';var n=$('nav');n.innerHTML='';[['jog','Jogadores'],['say','An\u00fancio'],['pre','Presentes'],['sal','Salas'],['log','Registro']].forEach(function(t){n.appendChild(E('button',{id:'t_'+t[0],o:function(){tab=t[0];draw()}},t[1]))});draw()}\nfunction draw(){['jog','say','pre','sal','log'].forEach(function(t){$('t_'+t).className=t===tab?'on':''});var m=$('main');m.innerHTML='';({jog:dJog,say:dSay,pre:dPre,sal:dSal,log:dLog})[tab](m)}\nfunction dJog(m){\n var st=E('div',{c:'st'});m.appendChild(st);api({a:'stats'}).then(function(s){[['online',s.online],['pra\u00e7a',s.hub],['salas',s.rooms],['contas',s.accs],['banidos',s.bans],['mutados',s.mutes],['pedidos',s.orders],['conex.',s.ws]].forEach(function(x){var d=E('div');d.appendChild(E('b',0,x[1]));d.appendChild(E('small',0,x[0]));st.appendChild(d)})});\n var r=E('div',{c:'row'}),q=E('input',{placeholder:'buscar nome ou ID',id:'q'});r.appendChild(q);r.appendChild(E('button',{c:'p',o:list},'Buscar'));m.appendChild(r);\n var f=E('div',{c:'row'});[['','Todos'],['on','Online'],['ban','Banidos'],['mu','Mutados']].forEach(function(x){f.appendChild(E('button',{c:filt===x[0]?'on':'',o:function(){filt=x[0];draw()}},x[1]))});m.appendChild(f);\n m.appendChild(E('div',{id:'lst'}));q.onkeydown=function(e){if(e.key==='Enter')list()};list()}\nfunction list(){api({a:'players',q:$('q')?$('q').value:'',f:filt}).then(function(j){var l=$('lst');if(!l)return;l.innerHTML='';l.appendChild(E('small',0,j.total+' resultado(s)'));j.list.forEach(function(p){l.appendChild(card(p))})})}\nfunction card(p){var c=E('div',{c:'c',o:function(){open1(p.id)}});var b=E('b',0,p.name+'  #'+p.id);c.appendChild(b);var t=E('div');if(p.on)t.appendChild(E('span',{c:'tg o'},'online: '+p.on));if(p.ban)t.appendChild(E('span',{c:'tg r'},'BANIDO'));if(p.mu)t.appendChild(E('span',{c:'tg y'},'MUTADO'));c.appendChild(t);c.appendChild(E('small',0,'n\u00edvel '+p.lv+' \u00b7 '+p.coins+' moedas \u00b7 '+p.inv+' itens \u00b7 criada '+fmt(p.created)));return c}\nfunction sh(){var s=$('sheet');s.style.display='block';s.innerHTML='';return s}\nfunction closeSh(){$('sheet').style.display='none'}\nfunction act(o,ok){return api(o).then(function(j){if(j.e){toast(j.e);return j}toast(ok||'Feito');return j})}\nfunction open1(id){api({a:'info',id:id}).then(function(p){if(p.e)return toast(p.e);var s=sh();\n s.appendChild(E('button',{o:function(){closeSh();draw()}},'Fechar'));s.appendChild(E('h2',0,p.name+'  #'+p.id));\n var t=E('div');if(p.on)t.appendChild(E('span',{c:'tg o'},'online: '+p.on));if(p.ban)t.appendChild(E('span',{c:'tg r'},'BANIDO '+(p.ban.u?'at\u00e9 '+fmt(p.ban.u):'permanente')+(p.ban.r?' \u00b7 '+p.ban.r:'')));if(p.mu)t.appendChild(E('span',{c:'tg y'},'MUTADO at\u00e9 '+fmt(p.mu)));s.appendChild(t);\n s.appendChild(E('small',0,'n\u00edvel '+p.lv+' \u00b7 '+p.coins+' moedas \u00b7 PR '+p.pr+' \u00b7 '+p.w+'V '+p.l+'D \u00b7 '+p.k+' abates / '+p.d+' mortes \u00b7 trocas de nick: '+p.nk));\n function re(){open1(id)}\n s.appendChild(E('h3',0,'PUNIR'));\n var rs=E('input',{placeholder:'motivo (opcional)'});s.appendChild(rs);\n var bh=E('select');[[1,'1 hora'],[24,'1 dia'],[168,'7 dias'],[720,'30 dias'],[0,'Permanente']].forEach(function(x){bh.appendChild(E('option',{value:x[0]},x[1]))});\n var r1=E('div',{c:'row'});r1.appendChild(bh);r1.appendChild(E('button',{c:'d',o:function(){if(confirm('Banir '+p.name+'?'))act({a:'ban',id:id,h:+bh.value,r:rs.value},'Banido').then(re)}},'BANIR'));if(p.ban)r1.appendChild(E('button',{c:'g',o:function(){act({a:'unban',id:id},'Desbanido').then(re)}},'Desbanir'));s.appendChild(r1);\n var mm=E('select');[[10,'10 min'],[60,'1 hora'],[1440,'1 dia'],[10080,'7 dias'],[43200,'30 dias']].forEach(function(x){mm.appendChild(E('option',{value:x[0]},x[1]))});\n var r2=E('div',{c:'row'});r2.appendChild(mm);r2.appendChild(E('button',{c:'d',o:function(){act({a:'mute',id:id,m:+mm.value},'Mutado').then(re)}},'MUTAR'));if(p.mu)r2.appendChild(E('button',{c:'g',o:function(){act({a:'unmute',id:id},'Desmutado').then(re)}},'Desmutar'));s.appendChild(r2);\n var r3=E('div',{c:'row'});r3.appendChild(E('button',{o:function(){act({a:'kick',id:id},'Desconectado')}},'Expulsar (kick)'));s.appendChild(r3);\n var wx=E('input',{placeholder:'aviso para este jogador (aparece no chat)'});s.appendChild(wx);var rw=E('div',{c:'row'});rw.appendChild(E('button',{o:function(){act({a:'warn',id:id,x:wx.value},'Aviso enviado')}},'Enviar aviso'));s.appendChild(rw);\n s.appendChild(E('h3',0,'PRESENTES E AJUSTES'));\n var cn=E('input',{type:'number',placeholder:'moedas (negativo tira)'});var r4=E('div',{c:'row'});r4.appendChild(cn);r4.appendChild(E('button',{c:'g',o:function(){act({a:'coins',id:id,n:+cn.value},'Moedas atualizadas').then(re)}},'Moedas'));s.appendChild(r4);\n var xn=E('input',{type:'number',placeholder:'XP'});var r5=E('div',{c:'row'});r5.appendChild(xn);r5.appendChild(E('button',{c:'g',o:function(){act({a:'xp',id:id,n:+xn.value},'XP enviado').then(re)}},'Dar XP'));s.appendChild(r5);\n var is=E('select');var r6=E('div',{c:'row'});r6.appendChild(is);r6.appendChild(E('button',{c:'g',o:function(){act({a:'item',id:id,item:is.value},'Item enviado').then(re)}},'Dar item'));s.appendChild(r6);catSel(is);\n var rn=E('input',{placeholder:'novo nome (3 a 14)'});var r7=E('div',{c:'row'});r7.appendChild(rn);r7.appendChild(E('button',{o:function(){act({a:'rename',id:id,name:rn.value},'Renomeado').then(re)}},'Renomear'));s.appendChild(r7);\n s.appendChild(E('h3',0,'INVENT\u00c1RIO ('+p.inv.length+') - toque para remover'));\n var iv=E('div');p.inv.forEach(function(i){iv.appendChild(E('button',{c:'',style:'margin:3px',o:function(){if(confirm('Remover '+i.n+'?'))act({a:'unitem',id:id,item:i.id},'Removido').then(re)}},i.n))});s.appendChild(iv);\n })}\nfunction catSel(sel){function fill(){sel.innerHTML='';[['nick1','Troca de Nick'],['bp1','Passe de batalha']].forEach(function(x){sel.appendChild(E('option',{value:x[0]},x[1]))});CAT.forEach(function(c){if(c.id==='nick1')return;sel.appendChild(E('option',{value:c.id},c.n+' ('+c.k+')'))})}\n if(CAT)fill();else api({a:'cat'}).then(function(j){CAT=j.list;fill()})}\nfunction dSay(m){m.appendChild(E('h3',0,'AN\u00daNCIO PARA TODOS ONLINE'));var x=E('input',{placeholder:'mensagem (at\u00e9 120 caracteres)'});m.appendChild(x);var w=E('select');[['','Pra\u00e7a e salas'],['hub','S\u00f3 na pra\u00e7a'],['rooms','S\u00f3 nas salas']].forEach(function(o){w.appendChild(E('option',{value:o[0]},o[1]))});var r=E('div',{c:'row'});r.appendChild(w);r.appendChild(E('button',{c:'p',o:function(){act({a:'say',x:x.value,w:w.value},'Enviado').then(function(j){if(j&&j.ok){toast('Enviado para '+j.n+' jogador(es)');x.value=''}})}},'ENVIAR'));m.appendChild(r);m.appendChild(E('small',0,'Aparece no chat com o nome ADM.'))}\nfunction dPre(m){m.appendChild(E('h3',0,'MOEDAS PARA TODOS'));var n=E('input',{type:'number',placeholder:'quantidade de moedas'});m.appendChild(n);var r=E('div',{c:'row'});r.appendChild(E('button',{c:'g',o:function(){if(confirm('Dar '+n.value+' moedas para quem est\u00e1 ONLINE agora?'))act({a:'giftall',n:+n.value},'Enviado').then(function(j){if(j.ok)toast('Enviado para '+j.n+' conta(s)')})}},'Para quem est\u00e1 online'));r.appendChild(E('button',{c:'g',o:function(){if(confirm('Dar '+n.value+' moedas para TODAS as contas?'))act({a:'giftall',n:+n.value,all:1},'Enviado').then(function(j){if(j.ok)toast('Enviado para '+j.n+' conta(s)')})}},'Para todas as contas'));m.appendChild(r);m.appendChild(E('small',0,'Para presentear um jogador espec\u00edfico (moedas, XP, skins, itens), abra o jogador na aba Jogadores.'))}\nfunction dSal(m){m.appendChild(E('button',{c:'p',o:draw},'Atualizar'));api({a:'rooms'}).then(function(j){if(!j.list.length)m.appendChild(E('p',0,'Nenhuma sala aberta.'));j.list.forEach(function(r){var c=E('div',{c:'c'});c.appendChild(E('b',0,(r.rk?'RANQUEADO ':'Sala ')+r.code));c.appendChild(E('small',0,r.n+' jogador(es) + '+r.b+' bot(s) \u00b7 '+r.ph));c.appendChild(E('small',0,r.names.join(', ')));var rr=E('div',{c:'row'});rr.appendChild(E('button',{c:'d',o:function(){if(confirm('Encerrar a sala '+r.code+'?'))act({a:'closeroom',code:r.code},'Sala encerrada').then(draw)}},'Encerrar sala'));c.appendChild(rr);m.appendChild(c)})})}\nfunction dLog(m){api({a:'log'}).then(function(j){if(!j.list.length)m.appendChild(E('p',0,'Sem a\u00e7\u00f5es registradas.'));j.list.forEach(function(l){var c=E('div',{c:'c'});c.appendChild(E('b',0,l.s));c.appendChild(E('small',0,fmt(l.t)));m.appendChild(c)})})}\nif(K)api({a:'stats'}).then(start).catch(function(){sessionStorage.removeItem('ak')});\n</script>\n";
 function adminRoute(req, res) {
   const u = new URL(req.url, 'http://x'), k = u.searchParams.get('k') || '';
   const ok = ADMIN_KEY.length >= 8 && k.length === ADMIN_KEY.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(ADMIN_KEY));
@@ -1766,6 +1878,7 @@ class Room {
       }
       case 'chat': {
         const now = Date.now();
+        { const ml = muteLeft(p.acct); if (ml) { this.send(p, { t: 'chatx', r: 'mudo', s: Math.ceil(ml / 1000) }); break; } }
         if (now < (p.chMute || 0)) { this.send(p, { t: 'chatx', r: 'mudo', s: Math.ceil((p.chMute - now) / 1000) }); break; }
         let tx = String(m.x == null ? '' : m.x).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, (this.phase === 'live' || this.phase === 'between') ? 18 : 25).trim();
         if (!tx) break;
@@ -2002,7 +2115,7 @@ function hubMsg(ws, m) {
     const sh = hubShard();
     const name = String(m.name || 'Jogador').replace(/[^\p{L}\p{N} _\-.]/gu, '').trim().slice(0, 14) || 'Jogador';
     const p = { id: sh.seq++, name, x: 800 + (Math.random() * 200 - 100), y: 960 + (Math.random() * 100 - 50), f: 0, c: null, w: 'm4', h: 0, tok: '', em: -1, emT: 0, say: -1, sayT: 0, sayCd: 0, invCd: 0, lm: now, sp: 0, tk: 40, tl: now };
-    p.tok = String(m.tok || '').slice(0, 80); hubInfo(p, m);
+    p.tok = String(m.tok || '').slice(0, 80); { const b = banInfo(byTok.get(p.tok)); if (b) { hubSend(ws, { t: 'err', m: banMsg(b) }); try { ws.close(); } catch (_) { } return; } } hubInfo(p, m);
     sh.pl.set(ws, p); h = { sh, p }; hubOf.set(ws, h);
     hubSend(ws, { t: 'hw', id: p.id, w: HUB_W, h: HUB_H, sh: sh.id, x: Math.round(p.x), y: Math.round(p.y) });
     for (let i = 0; i < 2; i++) hubSend(ws, chView(chTables(sh)[i], i));
@@ -2028,6 +2141,7 @@ function hubMsg(ws, m) {
   } else if (m.t === 'he') {
     const k = m.k | 0; if (k < 0 || k >= HUB_EM) return; p.em = k; p.emT = now + 3000;
   } else if (m.t === 'hc') {
+    { const ml = muteLeft(byTok.get(p.tok)); if (ml) { hubSend(ws, { t: 'chatx', r: 'mudo', s: Math.ceil(ml / 1000) }); return; } }
     if (now < (p.chMute || 0)) { hubSend(ws, { t: 'chatx', r: 'mudo', s: Math.ceil((p.chMute - now) / 1000) }); return; }
     const tx = String(m.x == null ? '' : m.x).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 25).trim();
     if (!tx) return;
@@ -2256,6 +2370,7 @@ wss.on('connection', ws => {
       const name = String(m.name || 'Jogador').replace(/[^\p{L}\p{N} _\-.]/gu, '').trim().slice(0, 14) || 'Jogador';
       const code = String(m.room || 'GERAL').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'GERAL';
       const acct = byTok.get(String(m.tok || '')) || null;
+      { const b = banInfo(acct); if (b) { ws.send(JSON.stringify({ t: 'err', m: banMsg(b) })); ws.close(); return; } }
       let r = rooms.get(code);
       if (r && r.ranked && !(acct && r.exp.has(acct.id))) { ws.send(JSON.stringify({ t: 'err', m: 'Sala ranqueada: só para jogadores da fila' })); ws.close(); return; }
       if (!r && /^R\d{4}$/.test(code)) { ws.send(JSON.stringify({ t: 'err', m: 'Código reservado para o ranqueado' })); ws.close(); return; }
