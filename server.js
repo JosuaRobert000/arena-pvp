@@ -2020,7 +2020,7 @@ function hubMsg(ws, m) {
     const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy);
     let nx = x, ny = y; if (d > max) { nx = p.x + dx / d * max; ny = p.y + dy / d * max; }
     p.sp = p.sp * .6 + Math.min(d, max) / dt * .4;
-    p.x = Math.max(18, Math.min(HUB_W - 18, nx)); p.y = Math.max(18, Math.min(HUB_H - 18, ny));
+    { const ddx = nx - 800, ddy = ny - 800, dd = Math.hypot(ddx, ddy), lim = 1165; if (dd > lim) { nx = 800 + ddx / dd * lim; ny = 800 + ddy / dd * lim; } p.x = nx; p.y = ny; }
     p.f = isFinite(+m.f) ? +m.f : 0; p.lm = now;
   } else if (m.t === 'hg') {
     if (now < (p.gCd || 0)) return; p.gCd = now + 1500; hubInfo(p, m);
@@ -2052,9 +2052,9 @@ setInterval(() => {
       b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= .93; b.vy *= .93;
       if (Math.abs(b.vx) < 3) b.vx = 0; if (Math.abs(b.vy) < 3) b.vy = 0;
       const gy = b.y > 690 && b.y < 910;
-      if (b.y < 14) { b.y = 14; b.vy = Math.abs(b.vy) * .8; } if (b.y > HUB_H - 14) { b.y = HUB_H - 14; b.vy = -Math.abs(b.vy) * .8; }
-      if (b.x < 14) { if (gy) { sh.goals[1]++; sh.fx.push({ k: 'gol', s: 1 }); b.x = 800; b.y = 800; b.vx = b.vy = 0; } else { b.x = 14; b.vx = Math.abs(b.vx) * .8; } }
-      if (b.x > HUB_W - 14) { if (gy) { sh.goals[0]++; sh.fx.push({ k: 'gol', s: 0 }); b.x = 800; b.y = 800; b.vx = b.vy = 0; } else { b.x = HUB_W - 14; b.vx = -Math.abs(b.vx) * .8; } }
+      if (b.y < 600) { b.y = 600; b.vy = Math.abs(b.vy) * .8; } if (b.y > 1000) { b.y = 1000; b.vy = -Math.abs(b.vy) * .8; }
+      if (b.x < 225) { if (gy) { sh.goals[1]++; sh.fx.push({ k: 'gol', s: 1 }); b.x = 800; b.y = 800; b.vx = b.vy = 0; } else { b.x = 225; b.vx = Math.abs(b.vx) * .8; } }
+      if (b.x > 1375) { if (gy) { sh.goals[0]++; sh.fx.push({ k: 'gol', s: 0 }); b.x = 800; b.y = 800; b.vx = b.vy = 0; } else { b.x = 1375; b.vx = -Math.abs(b.vx) * .8; } }
       const arr = []; sh.pl.forEach(p => arr.push([p.id, p.name, Math.round(p.x), Math.round(p.y), +p.f.toFixed(2), now < p.emT ? p.em : -1, now < p.sayT ? p.say : -1]));
       const o = { t: 'hst', p: arr, b: [Math.round(b.x), Math.round(b.y)], g: sh.goals, n: sh.pl.size, on: total, fx: sh.fx.splice(0) };
       const raw = JSON.stringify(o);
