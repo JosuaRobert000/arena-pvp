@@ -1977,6 +1977,90 @@ function socMsg(ws, m) {
 setInterval(() => { try { for (const id of socks.keys()) pushSoc(id); } catch (e) { console.error('pushSoc', e.message); } }, 20000);
 setInterval(() => { for (const r of [...rooms.values()]) { try { r.tick(.05); } catch (e) { if (Date.now() - (r.errT || 0) > 5000) { r.errT = Date.now(); console.error('tick', r.code, e && e.stack || e); } } } }, 50);
 
+
+// ===== HUB (praca social: todos os jogadores se encontram antes de jogar) =====
+const HUB_W = 1600, HUB_H = 1600, HUB_CAP = 30, HUB_EM = 6, HUB_PH = 10;
+const hubShards = [], hubOf = new Map();
+function hubShard() {
+  for (const s of hubShards) if (s.pl.size < HUB_CAP) return s;
+  const s = { id: hubShards.length + 1, pl: new Map(), ball: { x: 800, y: 800, vx: 0, vy: 0 }, goals: [0, 0], fx: [], fxCd: 0, seq: 1 };
+  hubShards.push(s); return s;
+}
+function hubSend(ws, o) { if (ws.readyState === 1) { try { ws.send(JSON.stringify(o)); } catch (_) { } } }
+function hubLeave(ws) { const h = hubOf.get(ws); if (!h) return; h.sh.pl.delete(ws); hubOf.delete(ws); }
+function hubInfo(p, m) {
+  try { const a = p.tok ? byTok.get(p.tok) : null; p.c = cosOf(a); } catch (_) { p.c = { s: '', w: '', a: '' }; }
+  const w = String(m.w || p.w || 'm4'); if (/^[a-z0-9_]{1,12}$/.test(w)) p.w = w;
+  p.h = Math.max(0, Math.min(15, m.h | 0));
+}
+function hubMsg(ws, m) {
+  const now = Date.now();
+  if (m.t === 'hl') { hubLeave(ws); return; }
+  let h = hubOf.get(ws);
+  if (m.t === 'hj') {
+    if (h) return;
+    const sh = hubShard();
+    const name = String(m.name || 'Jogador').replace(/[^\p{L}\p{N} _\-.]/gu, '').trim().slice(0, 14) || 'Jogador';
+    const p = { id: sh.seq++, name, x: 800 + (Math.random() * 200 - 100), y: 960 + (Math.random() * 100 - 50), f: 0, c: null, w: 'm4', h: 0, tok: '', em: -1, emT: 0, say: -1, sayT: 0, sayCd: 0, invCd: 0, lm: now, sp: 0, tk: 40, tl: now };
+    p.tok = String(m.tok || '').slice(0, 80); hubInfo(p, m);
+    sh.pl.set(ws, p); h = { sh, p }; hubOf.set(ws, h);
+    hubSend(ws, { t: 'hw', id: p.id, w: HUB_W, h: HUB_H, sh: sh.id, x: Math.round(p.x), y: Math.round(p.y) });
+    sh.pl.forEach((q, w2) => { hubSend(ws, { t: 'hpi', id: q.id, c: q.c, w: q.w, h: q.h }); if (w2 !== ws) hubSend(w2, { t: 'hpi', id: p.id, c: p.c, w: p.w, h: p.h }); });
+    return;
+  }
+  if (!h) return;
+  const p = h.p, sh = h.sh;
+  p.tk = Math.min(40, p.tk + (now - p.tl) / 25); p.tl = now;
+  if (p.tk < 1) return; p.tk--;
+  if (m.t === 'hm') {
+    const x = +m.x, y = +m.y; if (!isFinite(x) || !isFinite(y)) return;
+    const dt = Math.max(.02, Math.min(1, (now - p.lm) / 1000)), max = 260 * dt * 1.7 + 24;
+    const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy);
+    let nx = x, ny = y; if (d > max) { nx = p.x + dx / d * max; ny = p.y + dy / d * max; }
+    p.sp = p.sp * .6 + Math.min(d, max) / dt * .4;
+    p.x = Math.max(18, Math.min(HUB_W - 18, nx)); p.y = Math.max(18, Math.min(HUB_H - 18, ny));
+    p.f = isFinite(+m.f) ? +m.f : 0; p.lm = now;
+  } else if (m.t === 'hg') {
+    if (now < (p.gCd || 0)) return; p.gCd = now + 1500; hubInfo(p, m);
+    const o = { t: 'hpi', id: p.id, c: p.c, w: p.w, h: p.h }; sh.pl.forEach((_, w2) => hubSend(w2, o));
+  } else if (m.t === 'he') {
+    const k = m.k | 0; if (k < 0 || k >= HUB_EM) return; p.em = k; p.emT = now + 3000;
+  } else if (m.t === 'hs') {
+    const k = m.k | 0; if (k < 0 || k >= HUB_PH || now < p.sayCd) return; p.say = k; p.sayT = now + 4000; p.sayCd = now + 1200;
+  } else if (m.t === 'hf') {
+    if (now < sh.fxCd) return; sh.fxCd = now + 6000;
+    sh.fx.push({ k: 'fw', x: Math.max(0, Math.min(HUB_W, +m.x || 800)), y: Math.max(0, Math.min(HUB_H, +m.y || 800)), by: p.name });
+  } else if (m.t === 'hi') {
+    if (now < p.invCd) return; p.invCd = now + 3000;
+    const code = String(m.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); if (!code) return;
+    for (const [w2, p2] of sh.pl) if (p2.id === (m.to | 0) && w2 !== ws) { hubSend(w2, { t: 'hin', from: p.name, code }); hubSend(ws, { t: 'hok', to: p2.name }); break; }
+  }
+}
+setInterval(() => {
+  try {
+    const now = Date.now(), dt = .1;
+    let total = 0; for (const sh of hubShards) total += sh.pl.size;
+    for (const sh of hubShards) {
+      if (!sh.pl.size) continue;
+      const b = sh.ball;
+      sh.pl.forEach(p => {
+        const dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy);
+        if (d < 46 && d > .01) { const sp = Math.min(560, 200 + p.sp * 1.3); b.vx = dx / d * sp; b.vy = dy / d * sp; }
+      });
+      b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= .93; b.vy *= .93;
+      if (Math.abs(b.vx) < 3) b.vx = 0; if (Math.abs(b.vy) < 3) b.vy = 0;
+      const gy = b.y > 690 && b.y < 910;
+      if (b.y < 14) { b.y = 14; b.vy = Math.abs(b.vy) * .8; } if (b.y > HUB_H - 14) { b.y = HUB_H - 14; b.vy = -Math.abs(b.vy) * .8; }
+      if (b.x < 14) { if (gy) { sh.goals[1]++; sh.fx.push({ k: 'gol', s: 1 }); b.x = 800; b.y = 800; b.vx = b.vy = 0; } else { b.x = 14; b.vx = Math.abs(b.vx) * .8; } }
+      if (b.x > HUB_W - 14) { if (gy) { sh.goals[0]++; sh.fx.push({ k: 'gol', s: 0 }); b.x = 800; b.y = 800; b.vx = b.vy = 0; } else { b.x = HUB_W - 14; b.vx = -Math.abs(b.vx) * .8; } }
+      const arr = []; sh.pl.forEach(p => arr.push([p.id, p.name, Math.round(p.x), Math.round(p.y), +p.f.toFixed(2), now < p.emT ? p.em : -1, now < p.sayT ? p.say : -1]));
+      const o = { t: 'hst', p: arr, b: [Math.round(b.x), Math.round(b.y)], g: sh.goals, n: sh.pl.size, on: total, fx: sh.fx.splice(0) };
+      const raw = JSON.stringify(o);
+      sh.pl.forEach((_, w) => { if (w.readyState === 1) { try { w.send(raw); } catch (_) { } } });
+    }
+  } catch (e) { console.error('hub', e && e.stack || e); }
+}, 100);
+
 wss.on('connection', ws => {
   ws.isAlive = true; let pl = null;
   ws.on('pong', () => { ws.isAlive = true; });
@@ -1990,6 +2074,7 @@ wss.on('connection', ws => {
       if (['shop', 'buy', 'claim', 'equip', 'rename'].includes(m.t)) { shopMsg(ws, m); return; }
       if (['ms', 'msc', 'box', 'bp', 'bpc', 'lvr', 'lvc', 'rl', 'rls'].includes(m.t)) { misMsg(ws, m); return; }
       if (FR_T.includes(m.t)) { socMsg(ws, m); return; }
+      if (m.t === 'hj' || m.t === 'hm' || m.t === 'he' || m.t === 'hs' || m.t === 'hf' || m.t === 'hi' || m.t === 'hg' || m.t === 'hl') { hubMsg(ws, m); return; }
       if (m.t === 'queue') { qJoin(ws, m); return; }
       if (m.t === 'unq') { qLeave(ws); return; }
       if (m.t === 'rooms') {
@@ -2013,7 +2098,7 @@ wss.on('connection', ws => {
     if (pl.bucket < 1) return; pl.bucket--;
     try { pl.room.onMsg(pl, m); } catch (e) { console.error('onMsg', m.t, e && e.stack || e); }
   };
-  ws.on('close', () => { try { qLeave(ws); if (pl) pl.room.leave(pl); } catch (e) { console.error('close', e && e.stack || e); } });
+  ws.on('close', () => { try { hubLeave(ws); qLeave(ws); if (pl) pl.room.leave(pl); } catch (e) { console.error('close', e && e.stack || e); } });
   ws.on('error', () => {});
 });
 
