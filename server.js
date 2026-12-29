@@ -1878,7 +1878,7 @@ class Room {
       }
       case 'chat': {
         const now = Date.now();
-        { const ml = muteLeft(p.acct); if (ml) { this.send(p, { t: 'chatx', r: 'mudo', s: Math.ceil(ml / 1000) }); break; } }
+        { const ml = muteLeft(p.acct); if (ml) { this.send(p, { t: 'chatx', r: 'adm', s: Math.ceil(ml / 1000) }); break; } }
         if (now < (p.chMute || 0)) { this.send(p, { t: 'chatx', r: 'mudo', s: Math.ceil((p.chMute - now) / 1000) }); break; }
         let tx = String(m.x == null ? '' : m.x).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, (this.phase === 'live' || this.phase === 'between') ? 18 : 25).trim();
         if (!tx) break;
@@ -2135,13 +2135,14 @@ function hubMsg(ws, m) {
     p.sp = p.sp * .6 + Math.min(d, max) / dt * .4;
     { const ddx = nx - 800, ddy = ny - 800, dd = Math.hypot(ddx, ddy), lim = 1165; if (dd > lim) { nx = 800 + ddx / dd * lim; ny = 800 + ddy / dd * lim; } p.x = nx; p.y = ny; }
     p.f = isFinite(+m.f) ? +m.f : 0; p.lm = now;
+    { const r = m.r | 0; p.r = (r >= 1 && r <= 6) || (r >= 11 && r <= 18) ? r : 0; }
   } else if (m.t === 'hg') {
     if (now < (p.gCd || 0)) return; p.gCd = now + 1500; hubInfo(p, m);
     const o = { t: 'hpi', id: p.id, c: p.c, w: p.w, h: p.h }; sh.pl.forEach((_, w2) => hubSend(w2, o));
   } else if (m.t === 'he') {
     const k = m.k | 0; if (k < 0 || k >= HUB_EM) return; p.em = k; p.emT = now + 3000;
   } else if (m.t === 'hc') {
-    { const ml = muteLeft(byTok.get(p.tok)); if (ml) { hubSend(ws, { t: 'chatx', r: 'mudo', s: Math.ceil(ml / 1000) }); return; } }
+    { const ml = muteLeft(byTok.get(p.tok)); if (ml) { hubSend(ws, { t: 'chatx', r: 'adm', s: Math.ceil(ml / 1000) }); return; } }
     if (now < (p.chMute || 0)) { hubSend(ws, { t: 'chatx', r: 'mudo', s: Math.ceil((p.chMute - now) / 1000) }); return; }
     const tx = String(m.x == null ? '' : m.x).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 25).trim();
     if (!tx) return;
@@ -2175,7 +2176,7 @@ setInterval(() => {
       const b = sh.ball;
       sh.pl.forEach(p => {
         const dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy);
-        if (d < 46 && d > .01) { const sp = Math.min(560, 200 + p.sp * 1.3); b.vx = dx / d * sp; b.vy = dy / d * sp; }
+        if (!p.r && d < 46 && d > .01) { const sp = Math.min(560, 200 + p.sp * 1.3); b.vx = dx / d * sp; b.vy = dy / d * sp; }
       });
       b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= .93; b.vy *= .93;
       if (Math.abs(b.vx) < 3) b.vx = 0; if (Math.abs(b.vy) < 3) b.vy = 0;
@@ -2183,7 +2184,7 @@ setInterval(() => {
       if (b.y < 600) { b.y = 600; b.vy = Math.abs(b.vy) * .8; } if (b.y > 1000) { b.y = 1000; b.vy = -Math.abs(b.vy) * .8; }
       if (b.x < 225) { if (gy) { sh.goals[1]++; sh.fx.push({ k: 'gol', s: 1 }); b.x = 800; b.y = 800; b.vx = b.vy = 0; } else { b.x = 225; b.vx = Math.abs(b.vx) * .8; } }
       if (b.x > 1375) { if (gy) { sh.goals[0]++; sh.fx.push({ k: 'gol', s: 0 }); b.x = 800; b.y = 800; b.vx = b.vy = 0; } else { b.x = 1375; b.vx = -Math.abs(b.vx) * .8; } }
-      const arr = []; sh.pl.forEach(p => arr.push([p.id, p.name, Math.round(p.x), Math.round(p.y), +p.f.toFixed(2), now < p.emT ? p.em : -1, now < p.sayT ? p.say : -1]));
+      const arr = []; sh.pl.forEach(p => arr.push([p.id, p.name, Math.round(p.x), Math.round(p.y), +p.f.toFixed(2), now < p.emT ? p.em : -1, now < p.sayT ? p.say : -1, p.r | 0]));
       const o = { t: 'hst', p: arr, b: [Math.round(b.x), Math.round(b.y)], g: sh.goals, n: sh.pl.size, on: total, fx: sh.fx.splice(0) };
       const raw = JSON.stringify(o);
       sh.pl.forEach((_, w) => { if (w.readyState === 1) { try { w.send(raw); } catch (_) { } } });
