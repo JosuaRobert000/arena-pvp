@@ -2184,6 +2184,19 @@ setInterval(() => {
   } catch (e) { console.error('chess', e && e.stack || e); }
 }, 1000);
 
+// ===== LIMPEZA DE SALAS FANTASMA =====
+setInterval(() => {
+  try {
+    const now = Date.now();
+    for (const r of [...rooms.values()]) {
+      if (r.ranked) continue;
+      const real = [...r.players.values()].filter(p => !p.bot);
+      if (!real.length) { try { r.dropBots(); r.stop(); } catch (_) { } rooms.delete(r.code); continue; }
+      for (const p of real) { if (p.ws && p.ws.lr && now - p.ws.lr > 40000) { try { p.ws.terminate(); } catch (_) { } } }
+    }
+  } catch (e) { console.error('limpeza', e && e.stack || e); }
+}, 10000);
+
 // ===== BAU DIARIO =====
 function chestMsg(ws, m) {
   const a = byTok.get(String(m.tok || '')), out = o => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
@@ -2205,6 +2218,7 @@ wss.on('connection', ws => {
   const onWsMsg = raw => {
     let m; try { m = JSON.parse(raw); } catch (_) { return; }
     if (!m || typeof m.t !== 'string') return;
+    ws.lr = Date.now();
     if (!pl) {
       if (m.t === 'pfget' || m.t === 'pfset') { pfMsg(ws, m); return; }
       if (['cfg', 'lb', 'lbx', 'tok', 'reg', 'login', 'glogin', 'prof'].includes(m.t)) { authMsg(ws, m); return; }
