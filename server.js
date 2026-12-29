@@ -2027,6 +2027,20 @@ function hubMsg(ws, m) {
     const o = { t: 'hpi', id: p.id, c: p.c, w: p.w, h: p.h }; sh.pl.forEach((_, w2) => hubSend(w2, o));
   } else if (m.t === 'he') {
     const k = m.k | 0; if (k < 0 || k >= HUB_EM) return; p.em = k; p.emT = now + 3000;
+  } else if (m.t === 'hc') {
+    if (now < (p.chMute || 0)) { hubSend(ws, { t: 'chatx', r: 'mudo', s: Math.ceil((p.chMute - now) / 1000) }); return; }
+    const tx = String(m.x == null ? '' : m.x).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 25).trim();
+    if (!tx) return;
+    if (now - (p.chLast || 0) < 1200) { hubSend(ws, { t: 'chatx', r: 'rapido' }); return; }
+    if (badWord(tx)) {
+      p.chStr = (p.chStr || []).filter(t => now - t < 60000); p.chStr.push(now);
+      if (p.chStr.length >= 3) { p.chMute = now + 30000; p.chStr = []; hubSend(ws, { t: 'chatx', r: 'mudo', s: 30 }); }
+      else hubSend(ws, { t: 'chatx', r: 'ofensa' });
+      return;
+    }
+    p.chLast = now;
+    const raw = JSON.stringify({ t: 'hch', id: p.id, n: p.name, x: tx });
+    sh.pl.forEach((_, w) => { if (w.readyState === 1) { try { w.send(raw); } catch (_) { } } });
   } else if (m.t === 'hs') {
     const k = m.k | 0; if (k < 0 || k >= HUB_PH || now < p.sayCd) return; p.say = k; p.sayT = now + 4000; p.sayCd = now + 1200;
   } else if (m.t === 'hf') {
@@ -2192,9 +2206,10 @@ setInterval(() => {
       if (r.ranked) continue;
       const real = [...r.players.values()].filter(p => !p.bot);
       if (!real.length) { try { r.dropBots(); r.stop(); } catch (_) { } rooms.delete(r.code); continue; }
-      for (const p of real) { if (p.ws && p.ws.lr && now - p.ws.lr > 40000) { try { p.ws.terminate(); } catch (_) { } } }
+      for (const p of real) { if (p.ws && p.ws.lr && now - p.ws.lr > 20000) { try { p.ws.terminate(); } catch (_) { } } }
     }
   } catch (e) { console.error('limpeza', e && e.stack || e); }
+  try { const t0 = Date.now(); wss.clients.forEach(w => { if (w.pg && t0 - w.pg > 30000) { try { w.terminate(); } catch (_) { } } else { try { w.ping(); } catch (_) { } } }); } catch (_) { }
 }, 10000);
 
 // ===== BAU DIARIO =====
@@ -2227,10 +2242,12 @@ wss.on('connection', ws => {
       if (FR_T.includes(m.t)) { socMsg(ws, m); return; }
       if (m.t === 'bx') { chestMsg(ws, m); return; }
       if (m.t === 'cs' || m.t === 'cl' || m.t === 'cm' || m.t === 'cr' || m.t === 'cn') { hubMsg(ws, m); return; }
-      if (m.t === 'hj' || m.t === 'hm' || m.t === 'he' || m.t === 'hs' || m.t === 'hf' || m.t === 'hi' || m.t === 'hg' || m.t === 'hl') { hubMsg(ws, m); return; }
+      if (m.t === 'hj' || m.t === 'hm' || m.t === 'he' || m.t === 'hs' || m.t === 'hc' || m.t === 'hf' || m.t === 'hi' || m.t === 'hg' || m.t === 'hl') { hubMsg(ws, m); return; }
       if (m.t === 'queue') { qJoin(ws, m); return; }
       if (m.t === 'unq') { qLeave(ws); return; }
       if (m.t === 'rooms') {
+        const nowR = Date.now(), alive = q => q.bot || (q.ws && q.ws.readyState === 1 && nowR - (q.ws.lr || nowR) < 15000);
+        for (const r0 of [...rooms.values()]) { if (r0.ranked) continue; const ps = [...r0.players.values()]; if (ps.length && !ps.some(q => !q.bot && alive(q))) { for (const q of ps) { if (!q.bot && q.ws) { try { q.ws.terminate(); } catch (_) { } } } try { r0.dropBots(); r0.stop(); } catch (_) { } rooms.delete(r0.code); } }
         const list = [...rooms.values()].filter(r => r.players.size && !r.ranked).map(r => ({ code: r.code, n: r.players.size, ph: r.phase === 'lobby' ? 0 : 1, sc: r.sc })).sort((a, b) => b.n - a.n).slice(0, 12);
         const ids = new Set(socks.keys()); let on = 0; rooms.forEach(r => { r.players.forEach(p => { if (p.acct) ids.add(p.acct.id); else on++; }); }); on += ids.size;
         if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'rooms', list, on, qn: queue.length, rn: rooms.size })); return;
@@ -2252,6 +2269,7 @@ wss.on('connection', ws => {
     try { pl.room.onMsg(pl, m); } catch (e) { console.error('onMsg', m.t, e && e.stack || e); }
   };
   ws.on('close', () => { try { hubLeave(ws); qLeave(ws); if (pl) pl.room.leave(pl); } catch (e) { console.error('close', e && e.stack || e); } });
+  ws.pg = Date.now(); ws.on('pong', () => { ws.pg = Date.now(); });
   ws.on('error', () => {});
 });
 
