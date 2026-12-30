@@ -1424,7 +1424,7 @@ function mk4(team){const g=new T.Group(),PI=Math.PI;
 const NBP=[new T.MeshLambertMaterial({color:0x4f7d4a}),new T.MeshLambertMaterial({color:0x8a3340})];
 function mk3(team){return mk4(team)}
 const GM={blk:new T.MeshLambertMaterial({color:0x17181d}),gry:new T.MeshLambertMaterial({color:0x4a4e58}),fde:new T.MeshLambertMaterial({color:0xb09a6a}),chr:new T.MeshLambertMaterial({color:0xcfd2d8})};GM.gld=new T.MeshLambertMaterial({color:0xf5c518,emissive:0x5a3c00});GM.gld2=new T.MeshLambertMaterial({color:0xb8860b,emissive:0x2a1a00});GM.wood=new T.MeshLambertMaterial({color:0x8a5a2b});GM.aw=new T.MeshLambertMaterial({color:0xc2711f});GM.grn=new T.MeshLambertMaterial({color:0x3c4a2c});GM.slv=new T.MeshLambertMaterial({color:0xa9afba});GM.lns=new T.MeshLambertMaterial({color:0x1b3a5c,emissive:0x0b2a46});
-const W=[{id:'m4',n:'M4',dmg:27,hd:37,rate:.09,mag:30,rl:1.9,sp:.024,spd:7,k:.15,rc:.014,bc:.3,bd:8},{id:'g3',n:'G3',dmg:30,hd:39,rate:.13,mag:25,rl:2.1,sp:.017,spd:6.7,k:.2,rc:.022,bc:.3,bd:8},{id:'fal',n:'PARAFAL',dmg:30,hd:43,rate:.15,mag:20,rl:2.2,sp:.015,spd:6.5,k:.22,rc:.026,bc:.3,bd:8},{id:'ak',n:'AK-47',dmg:30,hd:33,rate:.105,mag:18,rl:2.2,sp:.024,spd:6.8,k:.22,rc:.024,bc:.3,bd:8},{id:'deagle',n:'DESERT EAGLE',dmg:55,hd:100,rate:.4,mag:7,rl:1.5,sp:.006,spd:7.3,k:.45,rc:.05,bc:.85,bd:17},{id:'awp',n:'AWP',dmg:130,hd:250,rate:1.45,mag:5,rl:3.1,sp:.09,ps:.92,spd:6.1,k:.7,rc:.075,bc:.5,bd:18},{id:'gpist',n:'PISTOLA DOURADA',dmg:20,hd:34,rate:.075,mag:18,rl:1.3,sp:.02,spd:7.4,k:.12,rc:.012,bc:.5,bd:12,hero:4},{id:'rambo',n:'RAMBÃO',dmg:16,hd:26,rate:.07,mag:120,rl:3.4,sp:.03,spd:6,k:.1,rc:.010,bc:.3,bd:8,hero:4,hid:1},{id:'sg',n:'DOZE',dmg:9.9,hd:15,pel:9,rate:.9,mag:6,rl:4,sp:.085,ps:.3,spd:6.5,k:.6,rc:.07,bc:.6,bd:12,nb:1},{id:'ump',n:'UMP',dmg:19,hd:26,rate:.075,mag:25,rl:1.7,sp:.026,spd:7.4,k:.12,rc:.013,bc:.3,bd:8},{id:'g18',n:'G18',dmg:13,hd:20,rate:.082,mag:19,rl:1.3,sp:.03,spd:7.5,k:.08,rc:.015,bc:.5,bd:12}];
+const W=[{id:'m4',n:'M4',dmg:27,hd:37,rate:.09,mag:30,rl:1.9,sp:.024,spd:7,k:.15,rc:.014,bc:.3,bd:8},{id:'g3',n:'G3',dmg:30,hd:39,rate:.13,mag:25,rl:2.1,sp:.017,spd:6.7,k:.2,rc:.022,bc:.3,bd:8},{id:'fal',n:'PARAFAL',dmg:30,hd:43,rate:.15,mag:20,rl:2.2,sp:.015,spd:6.5,k:.22,rc:.026,bc:.3,bd:8},{id:'ak',n:'AK-47',dmg:30,hd:33,rate:.105,mag:18,rl:2.2,sp:.024,spd:6.8,k:.22,rc:.024,bc:.3,bd:8},{id:'deagle',n:'DESERT EAGLE',dmg:55,hd:100,rate:.4,mag:7,rl:1.5,sp:.006,spd:7.3,k:.45,rc:.05,bc:.85,bd:17},{id:'awp',n:'AWP',dmg:130,hd:250,rate:1.45,mag:5,rl:3.1,sp:.09,ps:.92,spd:6.1,k:.7,rc:.075,bc:.5,bd:18},{id:'gpist',n:'PISTOLA DOURADA',dmg:20,hd:34,rate:.075,mag:18,rl:1.3,sp:.02,spd:7.4,k:.12,rc:.012,bc:.5,bd:12,hero:4},{id:'rambo',n:'RAMBÃO',dmg:16,hd:26,rate:.07,mag:120,rl:3.4,sp:.03,spd:6,k:.1,rc:.010,bc:.3,bd:8,hero:4,hid:1},{id:'sg',n:'DOZE',dmg:12.5,hd:19,pel:9,rate:.75,mag:8,rl:3.2,sp:.072,ps:.3,spd:6.5,k:.6,rc:.07,bc:.6,bd:12,nb:1},{id:'ump',n:'UMP',dmg:19,hd:26,rate:.075,mag:25,rl:1.7,sp:.026,spd:7.4,k:.12,rc:.013,bc:.3,bd:8},{id:'g18',n:'G18',dmg:16,hd:25,rate:.078,mag:21,rl:1.1,sp:.026,spd:7.5,k:.08,rc:.015,bc:.5,bd:12}];
 /* MUNICAO RESERVA (fora do pente). Total = pente + reserva, calibrado p/ ~2.300-2.600 de dano potencial por arma */
 const RES={m4:160,g3:160,fal:120,ak:90,deagle:35,awp:20,sg:18,ump:175,g18:114,gpist:162,rambo:120};W.forEach(w=>{w.res=RES[w.id]!==void 0?RES[w.id]:60});
 const bwp=()=>{let w;do w=W[Math.floor(Math.random()*W.length)];while(w.nb);return w};
@@ -2239,7 +2239,7 @@ h1.lxh .c::before{background:linear-gradient(#2dd8ff,#2dd8ff);-webkit-background
 #lxtip{font-size:.8em;color:#aebbe0;letter-spacing:.08em;min-height:1.3em;transition:opacity .5s;text-shadow:0 1px 3px #000}
 #lob #rl{margin:0;width:100%}#lob #rll{max-height:clamp(3.2em,15vh,9em)}
 @media (max-aspect-ratio:1/1){#lob .vsbox.lx{height:auto;max-height:98vh;overflow:auto}.lx-grid{grid-template-columns:1fr}.lx-mid{order:-1}.lx-tiles,#lob .lxsilw{display:none}.lx-ch{top:0}#lob h1.lxh{font-size:min(10vw,52px)}.lx-top{flex-wrap:wrap}}
-</style><div class="vsbox lx"><div class="lx-top"><div class="pvtag">ONLINE · 5 CONTRA 5 · v625</div><div class="sn" id="lxseason"></div></div>
+</style><div class="vsbox lx"><div class="lx-top"><div class="pvtag">ONLINE · 5 CONTRA 5 · v631</div><div class="sn" id="lxseason"></div></div>
 <div class="lx-grid"><div class="lx-col L"><label>JOGADOR</label><div class="pvf vb"><input id="lbn" placeholder="SEU NOME" maxlength="14" autocomplete="off"><i id="vfb"></i></div><div class="lx-card" id="lxacc"></div><div id="plp"></div><div id="frl"></div><div class="lx-tiles"><div><b>5 × 5</b><span>MODO</span></div><div><b>9</b><span>RODADAS · 1º A 5</span></div><div><b>4:00</b><span>POR RODADA</span></div><div><b>5</b><span>ARMAS</span></div></div></div>
 <div class="lx-mid"><svg class="lx-ch" viewBox="0 0 200 200"><g fill="none" stroke="#fff" stroke-width="1.5"><circle cx="100" cy="100" r="74"/><circle cx="100" cy="100" r="52" stroke-dasharray="4 8"/><circle cx="100" cy="100" r="6"/></g><g stroke="#ffd23f" stroke-width="3"><path d="M100 4v34M100 162v34M4 100h34M162 100h34"/></g></svg>
 <h1 class="lxh"><span class="a">ARENA</span><span class="c" data-t="CRÍTICA">CRÍTICA</span></h1><div class="lx-sub">TIRO TÁTICO · MULTIPLAYER</div><div class="vsm">VS<i class="a"></i><i class="c"></i></div><button id="lbg">JOGUE COM SEUS AMIGOS</button><button id="rkb" type="button">🏆 RANQUEADO</button><div id="lxsec"><button id="shopb" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="#3a1b00" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:1.3em;height:1.3em;flex:none;vertical-align:-.25em;margin-right:.4em"><path d="M2 3h3l2.5 12h11L21 7H6"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>LOJA</button><button id="msb" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="#2a1600" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18v11H3zM2 5h20v4H2zM12 5v15"/><path d="M12 5c-2-4-6-3-5 0M12 5c2-4 6-3 5 0"/></svg>MISSÕES<span class="bd"></span></button><button id="invb" type="button"><svg class="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7V5a4 4 0 018 0v2"/><rect x="4" y="7" width="16" height="14" rx="4"/><path d="M4 14h16M10 14v2h4v-2"/></svg>INVENTÁRIO</button><button id="lbo" type="button">🎯 ÁREA DE TREINO</button></div><div id="lxsec2"><button id="infb" type="button"><svg class="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.4a2.9 2.9 0 115 2c-.9.7-2.2 1.2-2.2 2.6M12 17.4v.1"/></svg>COMO JOGAR</button><button id="pwab" type="button" style="display:none">📲 BAIXAR</button></div><div id="lbs"></div></div>
@@ -7125,7 +7125,7 @@ function build(){
  base0();
  RING=[[-12,-16.2,3.2],[0,-17.6,6.5],[11.5,-14.4,3.8],[17.7,-7,3.6],[19.5,2,3.2],[16.8,10,3],[10.8,17.8,4],[1.8,20.5,2.2],[-6.4,18.5,3.4],[-14.9,12.7,4.3],[-18.9,2.1,4.6],[-17.8,-8.6,3.6]];
  window.__SC='carousel';try{carousel(-6.4,18.5)}catch(er){console.log('hub carrossel',er)}
- window.__SC='cherry';try{cherry(-18.9,2.1)}catch(er){console.log('hub cerejeira',er)}
+ window.__SC='cherry';try{cherry(-11.5,-5.5)}catch(er){console.log('hub cerejeira',er)}
  window.__SC='';
  base0();
  /* pista de danca (placa animada separada) */
@@ -7139,11 +7139,16 @@ function build(){
    cy(px,0,pz,.5,.36,COL.ST2,10);cy(px,.3,pz,.42,.1,0x5a3a20,10);sp(px,.62,pz,.4,COL.LF2,.8);for(var k=0;k<5;k++){var a=k*1.26+i;sp(px+Math.sin(a)*.3,.8+(k%2)*.1,pz+Math.cos(a)*.3,.1,FC[(k+i)%5])}COLS.push([px,pz,.5])})});
   for(var k=0;k<18;k++){var a=k/18*6.2832;sp(Math.sin(a)*3.9,.3,-8.2+Math.cos(a)*3.9,.13,FC[k%5],.8);if(k%3==0)sp(Math.sin(a)*4.15,.25,-8.2+Math.cos(a)*4.15,.2,COL.LF2,.7)}})();
  bench(-6,-6.4,0);bench(6,-6.4,0);bench(-6,9,Math.PI/2);bench(6,9,-Math.PI/2);
+ /* muretas radiais: separam a praca em baias, uma por estacao */
+ [-2.277,-1.777,-1.129,-.568,-.089,.28,.807,1.243,1.695,2.192,3.578].forEach(function(an){var ux=Math.sin(an),uz=Math.cos(an),r0=17.5,r1=23.3,L=r1-r0,mx=ux*(r0+r1)/2,mz=uz*(r0+r1)/2;
+  bx(mx,0,mz,.55,.95,L,COL.ST2,an);bx(mx,.95,mz,.8,.14,L+.2,COL.ST,an);
+  for(var d=r0+.3;d<=r1;d+=1.3)COLS.push([ux*d,uz*d,.55]);
+  cy(ux*r0,0,uz*r0,.42,1.25,COL.ST,8);cy(ux*r0,1.25,uz*r0,.5,.12,COL.ST2,8)});
  /* arvores e arbustos no anel externo */
- for(var t=0;t<34;t++){var ang=t/34*Math.PI*2+Math.random()*.08,rr=23.05+Math.random()*.5,x=Math.sin(ang)*rr,z=Math.cos(ang)*rr,sc=.75+Math.random()*.35;if(Math.hypot(x+17.2,z-2.2)<14)continue;cy(x,0,z,.26*sc,1.5*sc,COL.TR,6);put('cyl_0_1_7',x,1.3*sc+1.3*sc,z,1.15*sc,2.6*sc,1.15*sc,COL.LF,0);put('cyl_0_1_7',x,1.3*sc+2.4*sc,z,.85*sc,2.0*sc,.85*sc,COL.LF2,0);COLS.push([x,z,.3*sc])}
- for(var b=0,bt0=0;b<24&&bt0<400;bt0++){var an2=Math.random()*Math.PI*2,r2=20.4+Math.random()*2.2,bxp=Math.sin(an2)*r2,bzp=Math.cos(an2)*r2,br=.5+Math.random()*.3,ok=true;
+ for(var t=0;t<34;t+=2){var ang=t/34*Math.PI*2+Math.random()*.08,rr=23.05+Math.random()*.5,x=Math.sin(ang)*rr,z=Math.cos(ang)*rr,sc=.75+Math.random()*.35;if(Math.hypot(x+17.2,z-2.2)<8)continue;cy(x,0,z,.26*sc,1.5*sc,COL.TR,6);put('cyl_0_1_7',x,1.3*sc+1.3*sc,z,1.15*sc,2.6*sc,1.15*sc,COL.LF,0);put('cyl_0_1_7',x,1.3*sc+2.4*sc,z,.85*sc,2.0*sc,.85*sc,COL.LF2,0);COLS.push([x,z,.3*sc])}
+ for(var b=0,bt0=0;b<12&&bt0<400;bt0++){var an2=Math.random()*Math.PI*2,r2=20.4+Math.random()*2.2,bxp=Math.sin(an2)*r2,bzp=Math.cos(an2)*r2,br=.5+Math.random()*.3,ok=true;
   for(var q=0;q<RING.length;q++){if(Math.hypot(bxp-RING[q][0],bzp-RING[q][1])<RING[q][2]+br+.7){ok=false;break}}
-  if(Math.hypot(bxp+17.2,bzp-2.2)<13)continue;if(!ok)continue;b++;if(b%2){sp(bxp,.35,bzp,br,COL.LF2,.7);COLS.push([bxp,bzp,br*.85])}else{cover(bxp,bzp,Math.atan2(bxp,bzp))}}
+  if(Math.hypot(bxp+17.2,bzp-2.2)<7)continue;if(!ok)continue;b++;if(b%2){sp(bxp,.35,bzp,br,COL.LF2,.7);COLS.push([bxp,bzp,br*.85])}else{cover(bxp,bzp,Math.atan2(bxp,bzp))}}
  /* quadro de honra: 3 pedestais */
  window.__HON=(function(){var cx=-17.2,cz=2.2,l=Math.hypot(cx,cz),ux=-cx/l,uz=-cz/l,tx=-uz,tz=ux,ry=Math.atan2(ux,uz),H=[],defs=[[0,1.15,0xd9a82a],[-3.1,.8,0xaeb2b4],[3.1,.55,0xa8693a]];
   bx(cx-ux*1.9,0,cz-uz*1.9,9.2,2.6,.6,COL.STD,ry);bx(cx-ux*1.55,2.6,cz-uz*1.55,9.6,.22,1.3,COL.RR,ry);bx(cx-ux*1.9,.0,cz-uz*1.9,9.6,.18,.8,COL.ST2,ry);
@@ -7176,7 +7181,7 @@ function build(){
  var gd=new T.Mesh(new T.BoxGeometry(1.8,.45,.6),new T.MeshLambertMaterial({color:0x6c4527}));gd.position.y=-1.7;bl.add(gd);
  [[0,1.2],[0,-1.2]].forEach(function(f){var fm=new T.Mesh(new T.BoxGeometry(.9,1.4,.08),new T.MeshLambertMaterial({color:0x3a63b8}));fm.position.set(-3.8,f[1]*.2,0);fm.rotation.x=f[1]>0?0:0;bl.add(fm)});
  var fin2=new T.Mesh(new T.BoxGeometry(.9,.08,1.5),new T.MeshLambertMaterial({color:0x3a63b8}));fin2.position.set(-3.8,0,0);bl.add(fin2);
- bl.position.set(32,15,0);G.add(bl);boards.blimp=bl;
+ /* dirigivel removido */
  /* nuvens */
  var ct=txtTex(128,64,function(g,w,h){var gr=g.createRadialGradient(w/2,h/2,2,w/2,h/2,w/2);gr.addColorStop(0,'rgba(255,255,255,.95)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,w,h)});
  boards.clouds=[];for(var k=0;k<10;k++){var cm=new T.Sprite(new T.SpriteMaterial({map:ct.t,transparent:true,depthWrite:false,opacity:.8,fog:false}));var ca=Math.random()*6.28,cr=40+Math.random()*40;cm.position.set(Math.sin(ca)*cr,-6+Math.random()*30,Math.cos(ca)*cr);cm.scale.set(24+Math.random()*16,10+Math.random()*5,1);G.add(cm);boards.clouds.push(cm)}
@@ -7943,6 +7948,7 @@ var q2=0;function fq(){if(q2)return;q2=requestAnimationFrame(function(){q2=0;fit
 <script id="darkfix">(function(){var lp='';function fix(){try{var R=window.__R,S=window.__S;if(R&&R.setViewport){R.setRenderTarget&&R.setRenderTarget(null);R.autoClear=true;R.setScissorTest&&R.setScissorTest(false);R.setViewport(0,0,innerWidth,innerHeight)}
 if(S&&S.traverse){var low=false;S.traverse(function(o){if(o.isLight){o.visible=true;if(o.isHemisphereLight&&o.intensity<.5)low=true;if(o.isDirectionalLight&&o.intensity<.4)low=true}});if(R&&R.toneMappingExposure<.7)low=true;if(low&&window.applyQ)window.applyQ()}}catch(e){}}
 setInterval(function(){try{if(typeof phase==='undefined')return;if(phase!==lp){if(phase==='live'&&lp!=='live')setTimeout(fix,300);lp=phase}}catch(e){}},400)})();</script>
+<style id="bnsm">html body #hwb,html body #slwb{zoom:.62!important}html body #molt{zoom:.66!important;top:20%!important}</style>
 <style id="shopgold">#shm{background:radial-gradient(120% 80% at 50% 0,#3d2a05,#0b0803 70%)!important}
 #shm .sx_{border-color:#ffd23f88!important;color:#ffd23f!important}
 #shm .stb_ button{background:#1d1505!important;border-color:#ffd23f55!important;color:#ffe9a0!important}
@@ -7960,6 +7966,18 @@ setInterval(function(){try{if(typeof phase==='undefined')return;if(phase!==lp){i
 #shm .spx_ textarea{background:#0b0803!important;color:#ffe9a0!important;border-color:#7a5a10!important}
 #shm .spx_ button:not(.sg_):not(.sd_){background:linear-gradient(#ffe27a,#e0a000)!important}
 html body #shopb{--bd:#8a4a00;--gl:#ffb020cc;color:#3a1b00!important;border:1px solid rgba(255,255,255,.55)!important;background:linear-gradient(180deg,#fff08a,#ffc21a 50%,#ff9400)!important;box-shadow:0 5px 0 #7a4a00,0 0 24px #ffb02099!important}</style>
+<style id="wpfix">
+html body #wp .wk{width:calc(var(--k)*92)!important;height:calc(var(--k)*58)!important;overflow:hidden}
+html body #wp .wk i{left:calc(var(--k)*7)!important;right:auto!important;top:calc(var(--k)*4)!important;font:700 max(7px,calc(var(--k)*10))/1 'Chakra Petch','Oxanium',sans-serif!important;color:#9aa3b2!important;letter-spacing:0!important}
+html body #wp .sa{right:calc(var(--k)*7)!important;top:calc(var(--k)*4)!important;font:700 max(7px,calc(var(--k)*10))/1 'Oxanium','Chakra Petch',sans-serif!important;letter-spacing:0!important}
+html body #wp .wi{left:14%!important;right:14%!important;top:21%!important;height:44%!important;width:auto!important}
+html body #wp .wi svg,html body #wp #wg svg,html body #wp #wg2 svg{transform:none!important;max-height:100%}
+html body #wp .wk::after{bottom:calc(var(--k)*4)!important;font:700 max(6px,calc(var(--k)*8.5))/1 'Chakra Petch','Oxanium',sans-serif!important;letter-spacing:.08em!important}
+html body #wp #wk1[data-l="1"]::after,html body #wp #wkS[data-l="1"]::after{font-size:max(5px,calc(var(--k)*7))!important;letter-spacing:.03em!important}
+html body #wp #amw{width:calc(var(--k)*150)!important;padding:calc(var(--k)*4) calc(var(--k)*10)!important}
+html body #wp #am{font-size:calc(var(--k)*34)!important}
+html body #wp #amw small{font-size:calc(var(--k)*16)!important}
+</style>
 <script id="darkfix2">(function(){
 var n=0,lp='',st=0,badN=0,amb=null,lastT=0,buf=new Uint8Array(4);
 function dark(R){try{var gl=R.getContext();if(!gl||!gl.readPixels)return 0;var w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,xs=[.25,.5,.75],ys=[.15,.35],sum=0,c=0;

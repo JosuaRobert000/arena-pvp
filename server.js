@@ -12,7 +12,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 
 // DOZE: dano dos chumbinhos cai com a distancia (100% ate 7 m, 30% a partir de 32 m)
 const sgFall = d => d <= 7 ? 1 : d >= 32 ? .3 : 1 - .7 * (d - 7) / 25;
-const WP = { gpist: { dmg: 20, hd: 34, rate: .075 }, rambo: { dmg: 16, hd: 26, rate: .07 }, m4: { dmg: 27, hd: 37, rate: .09 }, g3: { dmg: 30, hd: 39, rate: .13 }, ak: { dmg: 30, hd: 33, rate: .105 }, sg: { dmg: 9.9, hd: 15, rate: .9, pel: 9 }, ump: { dmg: 19, hd: 26, rate: .075 }, g18: { dmg: 13, hd: 20, rate: .082 }, fal: { dmg: 30, hd: 43, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, awp: { dmg: 130, hd: 250, rate: 1.45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
+const WP = { gpist: { dmg: 20, hd: 34, rate: .075 }, rambo: { dmg: 16, hd: 26, rate: .07 }, m4: { dmg: 27, hd: 37, rate: .09 }, g3: { dmg: 30, hd: 39, rate: .13 }, ak: { dmg: 30, hd: 33, rate: .105 }, sg: { dmg: 12.5, hd: 19, rate: .75, pel: 9 }, ump: { dmg: 19, hd: 26, rate: .075 }, g18: { dmg: 16, hd: 25, rate: .078 }, fal: { dmg: 30, hd: 43, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, awp: { dmg: 130, hd: 250, rate: 1.45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
 const DRUMS = [[-24.5, -1.5], [24.5, 1.5], [-11, -8.5], [11, 8.5], [2, -12.5], [-2, 12.5], [-26, 12], [26, -12], [10.7, -4.2], [-10.7, 4.2], [10.7, -3.2], [-10.7, 3.2], [-42.5, -14.4], [42.5, 14.4], [-9.5, -30.5], [9.5, 30.5], [-34, 5.5], [34, -5.5]]; // posicoes iniciais dos tambores (mesma ordem do cliente)
 const ROUND_TIME = 240, WINS = 5, BETWEEN = 3500, OVER_WAIT = 15000, MAX_PER_TEAM = 5;
 
