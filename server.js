@@ -78,18 +78,6 @@ const GOOGLE_ID = process.env.GOOGLE_CLIENT_ID || '';
 const TIERS = [[0, 'BRONZE'], [200, 'PRATA'], [400, 'OURO'], [600, 'PLATINA'], [900, 'DIAMANTE'], [1200, 'RUBI'], [1600, 'ESMERALDA'], [2100, 'MAIOR CAMPEÃO 👺']];
 const PR_START = 100, LEAVE_PEN = 25;
 // zona que fecha: começa grande no centro e fecha até um ponto sorteado (simétrico no mapa)
-const ZN_PTS = [[4, -12], [-4, 12], [26, 18], [-26, -18], [16, 4], [-16, -4], [10, 20], [-10, -20], [20, -14], [-20, 14]]; // pontos finais em áreas com muita cobertura (30%+ do círculo final tem obstáculos), em pares opostos
-const ZN_R0 = 72, ZN_R1 = 9, ZN_STEP = 30, ZN_DUR = 5, ZN_N = 7, ZN_DPS = 40; // raio inicial/final (m); a cada 30 s a zona fecha aos poucos por 5 s (7 vezes); dano por segundo fora dela
-function genZones() { // cada fechamento é sorteado na hora da rodada, mas só é revelado aos jogadores quando começa a fechar
-  const out = []; let cur = { x: 0, z: 0, r: ZN_R0 };
-  for (let j = 1; j <= ZN_N; j++) {
-    const r = ZN_R0 + (ZN_R1 - ZN_R0) * j / ZN_N, allowed = Math.max(0, cur.r - r), ang = Math.random() * Math.PI * 2, d = allowed * (.55 + .45 * Math.random());
-    let x = Math.max(-26, Math.min(26, cur.x + Math.cos(ang) * d)), z = Math.max(-20, Math.min(20, cur.z + Math.sin(ang) * d));
-    const dd = Math.hypot(x - cur.x, z - cur.z); if (dd > allowed) { x = cur.x + (x - cur.x) * allowed / dd; z = cur.z + (z - cur.z) * allowed / dd; }
-    cur = { x: +x.toFixed(2), z: +z.toFixed(2), r: +r.toFixed(2) }; out.push(cur);
-  }
-  return out;
-}
 const HERO_CD = [8, 18, 25, 16, 0, 40, 30, 22, 25, 30]; // recarga da habilidade (s) por personagem: 0 Vulto, 1 Muralha, 2 Curandeiro, 3 Caçador
 const FIRE_R = 3.2, FIRE_DMG = 8, FIRE_T = 7; // molotov: raio (m), dano por tick de 0,5 s, duração (s)
 let DB = { acc: {}, nextAcc: 1 };
@@ -1207,13 +1195,6 @@ class Room {
     if (n) this.sendRoster();
   }
   dropBots() { let n = 0; for (const [id, p] of [...this.players]) if (p.bot) { this.players.delete(id); n++; } return n; }
-  zoneNow() {
-    return null;
-    if (!this.zn) return null;
-    const el = ROUND_TIME - this.tm, j = Math.min(ZN_N, Math.floor(el / ZN_STEP)); let cx = 0, cz = 0, r = ZN_R0;
-    if (j >= 1 && this.zst) { const w = Math.max(0, Math.min(1, (el - j * ZN_STEP) / ZN_DUR)), pv = j > 1 ? this.zst[j - 2] : { x: 0, z: 0, r: ZN_R0 }, cu = this.zst[j - 1]; cx = pv.x + (cu.x - pv.x) * w; cz = pv.z + (cu.z - pv.z) * w; r = pv.r + (cu.r - pv.r) * w; }
-    return { cx, cz, r };
-  }
   botBlk(W, x, z) {
     if (this.map === 3) { if (Math.abs(x) > 64 || z < -76 || z > 76) return true; } else if (Math.abs(x) > 54 || Math.abs(z) > 32) return true;
     for (let i = 0; i < W.length; i++) { const w = W[i]; if (x > w[0] - .5 && x < w[1] + .5 && z > w[2] - .5 && z < w[3] + .5 && w[4] < 1.6 && w[5] > .7) return true; }
@@ -1327,9 +1308,7 @@ class Room {
       if (vis) { if (s.tg !== tg.id) { s.tg = tg.id; s.seen = now; } } else { s.seen = 0; s.tg = 0; }
       // destino
       let gx = b.x, gz = b.z, spd = BOT.spd * (now < (b.dashU || 0) ? 2.4 : 1), face = null;
-      const zn = this.zoneNow(), outZ = zn && Math.hypot(b.x - zn.cx, b.z - zn.cz) > zn.r - 4;
-      if (outZ) { gx = zn.cx; gz = zn.cz; }
-      else if (this.map === 3 && !(tg && vis)) {
+      if (this.map === 3 && !(tg && vis)) {
         const og = this.botGoal(b, now); b.bh = 0;
         if (og) { const dg = Math.hypot(og.x - b.x, og.z - b.z); if (og.plant || og.defuse) { b.bh = 1; b.bhT = now; gx = b.x; gz = b.z; } else if (dg > (og.stay || 0.8)) { const q = this.botStep(b, og.x, og.z, W); gx = q.x; gz = q.z; } }
       }
@@ -1402,7 +1381,6 @@ class Room {
     if (!this.host) this.host = p.id;
     this.send(p, { t: 'welcome', sv: 174, id: p.id, team, code: this.code, phase: this.phase, host: this.host, ranked: !!this.ranked, map: this.map | 0, players: this.roster() });
     this.sendRoster();
-    if (this.zst && this.zrev) this.send(p, { t: 'zn', zs: this.zst.slice(0, this.zrev).map(q => [q.x, q.z, q.r]) });
     if (this.dr.some((d, i) => d[0] !== DRUMS[i][0] || d[1] !== DRUMS[i][1])) this.send(p, { t: 'drums', d: this.dr });
     return p;
   }
@@ -1517,7 +1495,6 @@ class Room {
       sp[p.id] = { x: p.x, z: p.z, yw: p.yw };
     }
     // molotov: 1 por equipe, sorteada entre os jogadores da rodada
-    { const z = ZN_PTS[Math.floor(Math.random() * ZN_PTS.length)]; this.zn = { cx: z[0], cz: z[1] }; this.zst = genZones(); this.zrev = 0; for (const p of this.players.values()) p.znNext = 0; }
     this.fz = []; this.hz = []; this.bm = []; this.pz = []; this.ag = []; this.mn = []; this.sk = []; const mo = [];
     for (const p of this.players.values()) { p.mol = 0; p.molT = 0; }
     for (const t of [0, 1]) {
@@ -1526,7 +1503,7 @@ class Room {
     }
     this.bombInit(); this.buyUntil = Date.now() + ECO.buyT * 1000; this.planted = false;
     const ec = {}; for (const p of this.players.values()) if (p.in) ec[p.id] = [p.w1, p.w2, p.money | 0, p.smk | 0];
-    this.all({ t: 'round', ec, bt: ECO.buyT, n: this.rn, map: this.map | 0, atk: this.atk | 0, car: this.bb.car | 0, sc: this.sc, tm: this.tm, sp, mo, zn: { zs: [], r0: ZN_R0, r1: ZN_R1, st: ZN_STEP, du: ZN_DUR, n: ZN_N, dps: ZN_DPS, rt: ROUND_TIME } });
+    this.all({ t: 'round', ec, bt: ECO.buyT, n: this.rn, map: this.map | 0, atk: this.atk | 0, car: this.bb.car | 0, sc: this.sc, tm: this.tm, sp, mo });
     this.sendRoster();
     for (const p of this.players.values()) if (p.in) { this.sendAb(p); if ((p.h | 0) === 4 && p.w === 'gpist') this.all({ t: 'fx', id: p.id, k: 'gf', d: 3600 }); }
   }
@@ -1782,29 +1759,7 @@ class Room {
     this.all({ t: 'snap', p: arr, tm: Math.ceil(planted ? this.bb.tm : this.tm) });
     this.bombTick(dt); if (this.phase !== 'live') return;
     if (this.fz && this.fz.length) this.fireTick(dt);
-    if (this.phase === 'live') this.zoneTick();
     if (this.phase === 'live') this.abTick(dt);
-  }
-  zoneTick() {
-    return;
-    if (!this.zn) return;
-    const el = ROUND_TIME - this.tm, j = Math.min(ZN_N, Math.floor(el / ZN_STEP)), now = Date.now(); let cx = 0, cz = 0, r = ZN_R0;
-    if (j >= 1 && this.zst) {
-      if (j > this.zrev) { this.zrev = j; this.all({ t: 'zn', zs: this.zst.slice(0, j).map(q => [q.x, q.z, q.r]) }); }
-      const w = Math.max(0, Math.min(1, (el - j * ZN_STEP) / ZN_DUR)), pv = j > 1 ? this.zst[j - 2] : { x: 0, z: 0, r: ZN_R0 }, cu = this.zst[j - 1];
-      cx = pv.x + (cu.x - pv.x) * w; cz = pv.z + (cu.z - pv.z) * w; r = pv.r + (cu.r - pv.r) * w;
-    }
-    for (const v of this.players.values()) {
-      if (!v.in || !v.alive || now < (v.znNext || 0)) continue;
-      if (Math.hypot(v.x - cx, v.z - cz) <= r) continue;
-      v.znNext = now + 500;
-      const amt = ZN_DPS * .5;
-      v.hp -= amt;
-      const out = { t: 'dmg', v: v.id, k: 0, amt, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: 0, zn: 1 };
-      if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; }
-      this.all(out);
-      if (!v.alive) { this.sendRoster(); this.check(); if (this.phase !== 'live') return; }
-    }
   }
   fireTick(dt) {
     const now = Date.now();
