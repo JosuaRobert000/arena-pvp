@@ -1,7 +1,7 @@
 {
   "name": "arena-pvp-online",
   "version": "1.0.0",
-  "description": "Servidor multiplayer do Arena PVP",
+  "description": "Servidor multiplayer do Killswitch",
   "main": "server.js",
   "scripts": { "start": "node server.js" },
   "engines": { "node": ">=18" },
