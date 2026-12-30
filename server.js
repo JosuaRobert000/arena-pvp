@@ -1452,12 +1452,12 @@ class Room {
   ecoReset() { for (const p of this.players.values()) { p.money = ECO.start; p.keep = 0; p.smk = 0; } this.ls = [0, 0]; }
   ecoLoad(p) { if (!p.keep) { const d = defLoad(p); p.w1 = d[0]; p.w2 = d[1]; p.smk = 0; } if (p.money === undefined) p.money = ECO.start; }
   ecoBotBuy(p) {
-    if (!p.bot) return; const m = p.money | 0, pick = [['m4', 2900], ['ak', 2700], ['fal', 2300], ['g3', 2000], ['sg', 1500], ['ump', 1200]];
+    if (!p.bot) return; const m = p.money | 0, pick = ['m4', 'ak', 'fal', 'g3', 'sg', 'ump'].map(k => [k, PRICE[k]]);
     if (p.keep && p.w1 && PRICE[p.w1] >= 1200) return; const ok = pick.filter(q => q[1] <= m);
-    if (m >= 4500 && Math.random() < .25) { p.w1 = 'awp'; p.money -= 4500; p.w2 = 'g18'; return; }
+    if (m >= PRICE.awp && Math.random() < .25) { p.w1 = 'awp'; p.money -= PRICE.awp; p.w2 = 'g18'; return; }
     if (ok.length) { const q = ok[Math.floor(Math.random() * Math.min(2, ok.length))]; p.w1 = q[0]; p.money -= q[1]; }
-    if (p.money >= 700 + 2000 && Math.random() < .3) { p.w2 = 'deagle'; p.money -= 700; }
-    if (!p.w2) { if (p.money >= 700 && Math.random() < .35) { p.w2 = 'deagle'; p.money -= 700; } else if (p.money >= PRICE.g18) { p.w2 = 'g18'; p.money -= PRICE.g18; } else p.w2 = 'g18'; }
+    if (p.money >= PRICE.deagle + 2000 && Math.random() < .3) { p.w2 = 'deagle'; p.money -= PRICE.deagle; }
+    if (!p.w2) { if (p.money >= PRICE.deagle && Math.random() < .35) { p.w2 = 'deagle'; p.money -= PRICE.deagle; } else if (p.money >= PRICE.g18) { p.w2 = 'g18'; p.money -= PRICE.g18; } else p.w2 = 'g18'; }
   }
   buy(p, id) {
     if (this.map !== 3 || this.phase !== 'live' || !p.in || !p.alive || Date.now() > (this.buyUntil || 0)) return;
