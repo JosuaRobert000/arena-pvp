@@ -2239,7 +2239,7 @@ h1.lxh .c::before{background:linear-gradient(#2dd8ff,#2dd8ff);-webkit-background
 #lxtip{font-size:.8em;color:#aebbe0;letter-spacing:.08em;min-height:1.3em;transition:opacity .5s;text-shadow:0 1px 3px #000}
 #lob #rl{margin:0;width:100%}#lob #rll{max-height:clamp(3.2em,15vh,9em)}
 @media (max-aspect-ratio:1/1){#lob .vsbox.lx{height:auto;max-height:98vh;overflow:auto}.lx-grid{grid-template-columns:1fr}.lx-mid{order:-1}.lx-tiles,#lob .lxsilw{display:none}.lx-ch{top:0}#lob h1.lxh{font-size:min(10vw,52px)}.lx-top{flex-wrap:wrap}}
-</style><div class="vsbox lx"><div class="lx-top"><div class="pvtag">ONLINE · 5 CONTRA 5 · v612</div><div class="sn" id="lxseason"></div></div>
+</style><div class="vsbox lx"><div class="lx-top"><div class="pvtag">ONLINE · 5 CONTRA 5 · v615</div><div class="sn" id="lxseason"></div></div>
 <div class="lx-grid"><div class="lx-col L"><label>JOGADOR</label><div class="pvf vb"><input id="lbn" placeholder="SEU NOME" maxlength="14" autocomplete="off"><i id="vfb"></i></div><div class="lx-card" id="lxacc"></div><div id="plp"></div><div id="frl"></div><div class="lx-tiles"><div><b>5 × 5</b><span>MODO</span></div><div><b>9</b><span>RODADAS · 1º A 5</span></div><div><b>4:00</b><span>POR RODADA</span></div><div><b>5</b><span>ARMAS</span></div></div></div>
 <div class="lx-mid"><svg class="lx-ch" viewBox="0 0 200 200"><g fill="none" stroke="#fff" stroke-width="1.5"><circle cx="100" cy="100" r="74"/><circle cx="100" cy="100" r="52" stroke-dasharray="4 8"/><circle cx="100" cy="100" r="6"/></g><g stroke="#ffd23f" stroke-width="3"><path d="M100 4v34M100 162v34M4 100h34M162 100h34"/></g></svg>
 <h1 class="lxh"><span class="a">ARENA</span><span class="c" data-t="CRÍTICA">CRÍTICA</span></h1><div class="lx-sub">TIRO TÁTICO · MULTIPLAYER</div><div class="vsm">VS<i class="a"></i><i class="c"></i></div><button id="lbg">JOGUE COM SEUS AMIGOS</button><button id="rkb" type="button">🏆 RANQUEADO</button><div id="lxsec"><button id="shopb" type="button">🛒 LOJA</button><button id="msb" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="#2a1600" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18v11H3zM2 5h20v4H2zM12 5v15"/><path d="M12 5c-2-4-6-3-5 0M12 5c2-4 6-3 5 0"/></svg>MISSÕES<span class="bd"></span></button><button id="invb" type="button"><svg class="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7V5a4 4 0 018 0v2"/><rect x="4" y="7" width="16" height="14" rx="4"/><path d="M4 14h16M10 14v2h4v-2"/></svg>INVENTÁRIO</button><button id="lbo" type="button">🎯 ÁREA DE TREINO</button></div><div id="lxsec2"><button id="infb" type="button"><svg class="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.4a2.9 2.9 0 115 2c-.9.7-2.2 1.2-2.2 2.6M12 17.4v.1"/></svg>COMO JOGAR</button><button id="pwab" type="button" style="display:none">📲 BAIXAR</button></div><div id="lbs"></div></div>
@@ -7775,7 +7775,7 @@ $('hmNm').onclick=function(){$('hubmn').classList.remove('on');var b=$('hubbx');
  $('pnsv').onclick=function(){var v=($('pnnm').value||'').replace(/[^\p{L}\p{N} _\-.]/gu,'').trim().slice(0,14)||'Jogador';try{localStorage.setItem('pvpn',v);$('lbn').value=v;$('lbn').dispatchEvent(new Event('input',{bubbles:true}));$('lbn').dispatchEvent(new Event('change',{bubbles:true}))}catch(e){}closePn();$('hubnm').textContent=v;setName(A0,v);shut();open()}};
 $('hubpn').addEventListener('pointerdown',function(e){if(e.target===$('hubpn'))closePn()});
 /* ===== controles ===== */
-var keys={},joy=null,drag=null,near=null,goal=null,cyaw=Math.PI,cgp=-.1,vel={x:0,z:0},sprintOn=false,jmpQ=0;
+var keys={},joy=null,drag=null,near=null,goal=null,cyaw=Math.PI,cgp=-.1,cpit=.42,cdist=5.6,vel={x:0,z:0},sprintOn=false,jmpQ=0;
 var crouchOn=false,crS=0,roll=0,rollCd=0,rdx=0,rdz=0;
 function setSpr(v){sprintOn=v;var b=$('sprint');if(b)b.style.background=v?'#7c3aedaa':''}
 function setCrouch(v){crouchOn=v;var b=$('crch');if(b)b.style.background=v?'#7c3aedaa':''}
@@ -7789,7 +7789,7 @@ addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=0});
 cv.addEventListener('pointerdown',function(e){if(pnOpen)return;try{cv.setPointerCapture(e.pointerId)}catch(_){}
  if(e.clientX<innerWidth*.4&&!joy){joy={id:e.pointerId,sx:e.clientX,sy:e.clientY,x:e.clientX,y:e.clientY};['jr','jk'].forEach(function(i){var el=$(i);el.style.display='block';el.style.left=e.clientX+'px';el.style.top=e.clientY+'px'})}else if(!drag){drag={id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,t:performance.now(),mv:0}}});
 cv.addEventListener('pointermove',function(e){if(joy&&e.pointerId===joy.id){joy.x=e.clientX;joy.y=e.clientY;var jdx=(joy.x-joy.sx)/50,jdy=(joy.y-joy.sy)/50,jl=Math.hypot(jdx,jdy);if(jl>1){jdx/=jl;jdy/=jl}$('jk').style.left=joy.sx+jdx*50+'px';$('jk').style.top=joy.sy+jdy*50+'px'}
- if(drag&&e.pointerId===drag.id){var dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.mv+=Math.abs(dx)+Math.abs(dy);var ss=gsx().sens||1;cyaw-=dx*.006*ss;cgp=Math.max(-.7,Math.min(.5,cgp-dy*.005*ss))}});
+ if(drag&&e.pointerId===drag.id){var dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.mv+=Math.abs(dx)+Math.abs(dy);var ss=gsx().sens||1;cyaw-=dx*.007*ss;cpit=Math.max(.12,Math.min(1.05,cpit+dy*.004*ss))}});
 function up(e){if(joy&&e.pointerId===joy.id){joy=null;$('jr').style.display=$('jk').style.display='none'}
  if(drag&&e.pointerId===drag.id){if(drag.mv<14&&performance.now()-drag.t<420)onTap(e.clientX,e.clientY);drag=null}}
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
@@ -7863,9 +7863,9 @@ function update(dt,t){var now=performance.now(),ts=t/1000;
  if(boards.stream)boards.stream.offset.y-=dt*1.7;if(boards.rip)boards.rip.forEach(function(r){var ph=(ts*.9+r.userData.o)%1;r.scale.set(.5+ph*1.7,.5+ph*1.7,1);r.material.opacity=.7*(1-ph)});
  stepFx(dt);
  /* camera */
- var cpv=Math.cos(cgp),ddx_=Math.sin(cyaw)*cpv,ddy_=Math.sin(cgp),ddz_=Math.cos(cyaw)*cpv,rx_=-Math.cos(cyaw),rz_=Math.sin(cyaw),cof=ride?0:1.1,cds=ride?5.2:2.9,pv=1.6-.4*crS+(A0.ry||0);
- var cx0=me.X-ddx_*cds+rx_*cof,cy0=Math.max(.45,pv-ddy_*cds),cz0=me.Z-ddz_*cds+rz_*cof,ck=Math.min(1,dt*20);cam.position.x+=(cx0-cam.position.x)*ck;cam.position.y+=(cy0-cam.position.y)*ck;cam.position.z+=(cz0-cam.position.z)*ck;
- cam.lookAt(cam.position.x+ddx_*10,cam.position.y+ddy_*10,cam.position.z+ddz_*10);
+ var tx=me.X,tz=me.Z,cdx=Math.sin(cyaw),cdz=Math.cos(cyaw),hd=Math.cos(cpit)*cdist,vd=Math.sin(cpit)*cdist+1.4;
+ var cx0=tx-cdx*hd,cz0=tz-cdz*hd,cy0=vd+(A0.ry||0),ck=Math.min(1,dt*9);cam.position.x+=(cx0-cam.position.x)*ck;cam.position.y+=(cy0-cam.position.y)*ck;cam.position.z+=(cz0-cam.position.z)*ck;
+ cam.lookAt(tx,1.35+(A0.ry||0),tz);
  if(rsOrig)try{rsOrig()}catch(e1){}
  HR.render(scene,cam);
  /* joystick (camada 2D) */
