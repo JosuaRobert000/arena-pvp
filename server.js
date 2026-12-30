@@ -176,6 +176,7 @@ function hpView(tok) {
   const B = hpBoard(), me = tok ? byTok.get(String(tok)) : null, cut = l => l.length >= HP_N ? l[HP_N - 1].pts : 0;
   const strip = l => l.slice(0, HP_N).map(x => ({ name: x.name, tier: x.tier, pts: x.pts, top: x.top }));
   const o = { t: 'lbx', g: strip(B.all), h: B.per.map(strip), cg: cut(B.all), ch: B.per.map(cut), n: HP_N, season: seasonId(), days: seasonDays() };
+  o.tp = B.all.slice(0, 3).map(x => { const a = DB.acc[x.id], lg = (a && a.lg) || {}; return { name: x.name, tier: x.tier, pts: x.pts, c: cosOf(a), w: /^[a-z0-9_]{1,12}$/.test(lg.w || '') ? lg.w : 'm4', h: lg.h != null ? (lg.h | 0) : (x.top >= 0 ? x.top : 0) }; });
   if (me) {
     roll(me); const hp = me.hp || {}, mine = []; for (let i = 0; i < 10; i++) mine.push(hp[i] | 0);
     const tot = mine.reduce((x, y) => x + y, 0), pos = B.all.findIndex(x => x.id === me.id), hpos = B.per.map((l, i) => l.findIndex(x => x.id === me.id));
@@ -1346,7 +1347,14 @@ class Room {
     this.all({ t: 'pickstart' });
     this.sendRoster();
     clearTimeout(this.pickT);
-    this.pickT = setTimeout(() => { this.pickT = null; if (this.phase === 'pick') this.startMatch(); }, 25000);
+    this.pickT = setTimeout(() => {
+      // acabou o tempo: dá uma folga para o aviso automático dos clientes chegar e depois força "pronto" em quem não confirmou (mantém arma e herói escolhidos)
+      this.pickT = setTimeout(() => {
+        this.pickT = null; if (this.phase !== 'pick') return;
+        for (const q of this.list()) { if (q.ready) continue; q.w1 = q.w1 || q.w || 'm4'; q.w2 = q.w2 || q.w1; q.w = q.w1; q.ready = true; }
+        this.sendRoster(); this.startMatch();
+      }, 4000);
+    }, 25000);
   }
   startMatch() {
     clearTimeout(this.pickT); this.pickT = null;
@@ -1726,7 +1734,7 @@ class Room {
       case 'ready': {
         if (this.phase !== 'lobby') {
           if ((m.h | 0) === 5 && [...this.players.values()].some(q => q !== p && q.ready && (q.h | 0) === 5)) { this.send(p, { t: 'herotaken', h: 5 }); break; }
-          p.h = Math.max(0, Math.min(9, m.h | 0)); p.w = WP[m.w] && m.w !== 'knife' && m.w !== 'rambo' && (m.w !== 'gpist' || p.h === 4) ? m.w : 'm4'; p.w1 = p.w; { const ok = id => WP[id] && id !== 'knife' && id !== 'rambo' && (id !== 'gpist' || p.h === 4); p.w2 = ok(m.w2) ? m.w2 : p.w; const pis = id => id === 'deagle' || id === 'g18' || id === 'gpist'; if (p.w1 === 'awp' && !pis(p.w2) && p.w2 !== 'awp') p.w2 = 'deagle'; else if (p.w2 === 'awp' && !pis(p.w1) && p.w1 !== 'awp') p.w = p.w1 = 'deagle'; } p.ready = true; p.rbM = 0; this.sendRoster();
+          p.h = Math.max(0, Math.min(9, m.h | 0)); p.w = WP[m.w] && m.w !== 'knife' && m.w !== 'rambo' && (m.w !== 'gpist' || p.h === 4) ? m.w : 'm4'; p.w1 = p.w; try { const a0 = p.acct; if (a0 && (!a0.lg || a0.lg.w !== p.w || a0.lg.h !== p.h)) { a0.lg = { w: p.w, h: p.h }; save(); } } catch (_) { } { const ok = id => WP[id] && id !== 'knife' && id !== 'rambo' && (id !== 'gpist' || p.h === 4); p.w2 = ok(m.w2) ? m.w2 : p.w; const pis = id => id === 'deagle' || id === 'g18' || id === 'gpist'; if (p.w1 === 'awp' && !pis(p.w2) && p.w2 !== 'awp') p.w2 = 'deagle'; else if (p.w2 === 'awp' && !pis(p.w1) && p.w1 !== 'awp') p.w = p.w1 = 'deagle'; } p.ready = true; p.rbM = 0; this.sendRoster();
           if (this.phase === 'pick') this.tryStart();
           else this.send(p, { t: 'wait', msg: 'Aguardando a próxima rodada' });
         }
@@ -2100,11 +2108,12 @@ function hubShard() {
   hubShards.push(s); return s;
 }
 function hubSend(ws, o) { if (ws.readyState === 1) { try { ws.send(JSON.stringify(o)); } catch (_) { } } }
-function hubLeave(ws) { const h = hubOf.get(ws); if (!h) return; try { chLeave(h.sh, ws); } catch (_) { } h.sh.pl.delete(ws); hubOf.delete(ws); }
+function hubLeave(ws) { const h = hubOf.get(ws); if (!h) return; try { chLeave(h.sh, ws); } catch (_) { } try { dLeave(h.sh, ws); } catch (_) { } h.sh.pl.delete(ws); hubOf.delete(ws); }
 function hubInfo(p, m) {
   try { const a = p.tok ? byTok.get(p.tok) : null; p.c = cosOf(a); } catch (_) { p.c = { s: '', w: '', a: '' }; }
   const w = String(m.w || p.w || 'm4'); if (/^[a-z0-9_]{1,12}$/.test(w)) p.w = w;
   p.h = Math.max(0, Math.min(15, m.h | 0));
+  try { const a = p.tok ? byTok.get(p.tok) : null; if (a && (!a.lg || a.lg.w !== p.w || a.lg.h !== p.h)) { a.lg = { w: p.w, h: p.h }; save(); } } catch (_) { }
 }
 function hubMsg(ws, m) {
   const now = Date.now();
@@ -2119,6 +2128,7 @@ function hubMsg(ws, m) {
     sh.pl.set(ws, p); h = { sh, p }; hubOf.set(ws, h);
     hubSend(ws, { t: 'hw', id: p.id, w: HUB_W, h: HUB_H, sh: sh.id, x: Math.round(p.x), y: Math.round(p.y) });
     for (let i = 0; i < 2; i++) hubSend(ws, chView(chTables(sh)[i], i));
+    try { dSendTo(sh, ws); } catch (_) { }
     sh.pl.forEach((q, w2) => { hubSend(ws, { t: 'hpi', id: q.id, c: q.c, w: q.w, h: q.h }); if (w2 !== ws) hubSend(w2, { t: 'hpi', id: p.id, c: p.c, w: p.w, h: p.h }); });
     return;
   }
@@ -2127,6 +2137,7 @@ function hubMsg(ws, m) {
   p.tk = Math.min(40, p.tk + (now - p.tl) / 25); p.tl = now;
   if (p.tk < 1) return; p.tk--;
   if (m.t === 'cs' || m.t === 'cl' || m.t === 'cm' || m.t === 'cr' || m.t === 'cn') { chMsg(ws, h, m, now); return; }
+  if (m.t === 'ds' || m.t === 'dl' || m.t === 'dp' || m.t === 'dd' || m.t === 'dx' || m.t === 'dr' || m.t === 'dn') { dMsg(ws, h, m, now); return; }
   if (m.t === 'hm') {
     const x = +m.x, y = +m.y; if (!isFinite(x) || !isFinite(y)) return;
     const dt = Math.max(.02, Math.min(1, (now - p.lm) / 1000)), max = 260 * dt * 1.7 + 24;
@@ -2154,7 +2165,7 @@ function hubMsg(ws, m) {
       return;
     }
     p.chLast = now;
-    const raw = JSON.stringify({ t: 'hch', id: p.id, n: p.name, x: tx });
+    const raw = JSON.stringify({ t: 'hch', id: p.id, n: p.name, x: tx, v: (p.c && String(p.c.a || '').split(',').includes('a_verificado')) ? 1 : 0, b: (p.c && p.c.b) ? 1 : 0 });
     sh.pl.forEach((_, w) => { if (w.readyState === 1) { try { w.send(raw); } catch (_) { } } });
   } else if (m.t === 'hs') {
     const k = m.k | 0; if (k < 0 || k >= HUB_PH || now < p.sayCd) return; p.say = k; p.sayT = now + 4000; p.sayCd = now + 1200;
@@ -2193,84 +2204,81 @@ setInterval(() => {
 }, 100);
 
 
-// ===== XADREZ (mesas da praca; regras completas validadas no servidor) =====
-const CH_START = 'rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR';
-const chW = c => c >= 'A' && c <= 'Z', chB = c => c >= 'a' && c <= 'z', chCol = c => c === '.' ? '' : (chW(c) ? 'w' : 'b');
-function chNew() { return { bd: CH_START.split(''), turn: 'w', cas: { K: 1, Q: 1, k: 1, q: 1 }, ep: -1, half: 0, n: 0 }; }
-const chKN = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]], chKG = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
-function chAtt(bd, sq, by) { // a casa sq esta atacada por 'by'?
-  const r = sq >> 3, c = sq & 7, own = x => by === 'w' ? chW(x) : chB(x);
-  const pr = by === 'w' ? r + 1 : r - 1, P = by === 'w' ? 'P' : 'p';
-  if (pr >= 0 && pr < 8) for (const dc of [-1, 1]) { const cc = c + dc; if (cc >= 0 && cc < 8 && bd[pr * 8 + cc] === P) return true; }
-  const N = by === 'w' ? 'N' : 'n', K = by === 'w' ? 'K' : 'k';
-  for (const [dr, dc] of chKN) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && bd[rr * 8 + cc] === N) return true; }
-  for (const [dr, dc] of chKG) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && bd[rr * 8 + cc] === K) return true; }
-  const Rk = by === 'w' ? 'R' : 'r', Bs = by === 'w' ? 'B' : 'b', Qn = by === 'w' ? 'Q' : 'q';
-  for (const [dr, dc] of chKG) {
-    let rr = r + dr, cc = c + dc; const diag = dr !== 0 && dc !== 0;
-    while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) { const x = bd[rr * 8 + cc]; if (x !== '.') { if (x === Qn || (diag ? x === Bs : x === Rk)) return true; break; } rr += dr; cc += dc; }
+// ===== DAMAS (mesas da praca; regras brasileiras validadas no servidor) =====
+// P/K = pecas brancas (pedra/dama), p/k = pretas, x = peca capturada ainda no tabuleiro ate o fim da jogada
+const DM_START = (() => { const b = []; for (let q = 0; q < 64; q++) { const r = q >> 3, c = q & 7; b.push((r + c) % 2 === 1 ? (r < 3 ? 'p' : r > 4 ? 'P' : '.') : '.'); } return b.join(''); })();
+const dmOwn = (x, us) => us === 'w' ? (x === 'P' || x === 'K') : (x === 'p' || x === 'k');
+const dmEnemy = (x, us) => us === 'w' ? (x === 'p' || x === 'k') : (x === 'P' || x === 'K');
+const DM_DIRS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+function chNew() { return { bd: DM_START.split(''), turn: 'w', cont: -1, half: 0, n: 0 }; }
+// saltos possiveis da peca em sq (bd tem 'x' nas capturadas)
+function dmJumps(bd, sq, us) {
+  const p = bd[sq], king = p === 'K' || p === 'k', r = sq >> 3, c = sq & 7, out = [];
+  for (const [dr, dc] of DM_DIRS) {
+    let rr = r + dr, cc = c + dc;
+    if (king) while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && bd[rr * 8 + cc] === '.') { rr += dr; cc += dc; }
+    if (rr < 0 || rr > 7 || cc < 0 || cc > 7) continue;
+    if (!dmEnemy(bd[rr * 8 + cc], us)) continue;
+    const cp = rr * 8 + cc;
+    let lr = rr + dr, lc = cc + dc;
+    while (lr >= 0 && lr < 8 && lc >= 0 && lc < 8 && bd[lr * 8 + lc] === '.') { out.push({ f: sq, t: lr * 8 + lc, cp }); if (!king) break; lr += dr; lc += dc; }
   }
-  return false;
-}
-function chPseudo(st) {
-  const bd = st.bd, us = st.turn, mv = [], dir = us === 'w' ? -1 : 1, home = us === 'w' ? 6 : 1, last = us === 'w' ? 0 : 7;
-  for (let sq = 0; sq < 64; sq++) {
-    const p = bd[sq]; if (p === '.' || chCol(p) !== us) continue;
-    const r = sq >> 3, c = sq & 7, t = p.toUpperCase();
-    const push = (to, o) => mv.push(Object.assign({ f: sq, t: to }, o || {}));
-    if (t === 'P') {
-      const r1 = r + dir;
-      if (r1 >= 0 && r1 < 8) {
-        if (bd[r1 * 8 + c] === '.') { push(r1 * 8 + c, r1 === last ? { p: 1 } : null); if (r === home && bd[(r + 2 * dir) * 8 + c] === '.') push((r + 2 * dir) * 8 + c, { dp: 1 }); }
-        for (const dc of [-1, 1]) { const cc = c + dc; if (cc < 0 || cc > 7) continue; const to = r1 * 8 + cc, x = bd[to]; if (x !== '.' && chCol(x) !== us) push(to, r1 === last ? { p: 1 } : null); else if (to === st.ep) push(to, { e: 1 }); }
-      }
-    } else if (t === 'N' || t === 'K') {
-      for (const [dr, dc] of (t === 'N' ? chKN : chKG)) { const rr = r + dr, cc = c + dc; if (rr < 0 || rr > 7 || cc < 0 || cc > 7) continue; const x = bd[rr * 8 + cc]; if (x === '.' || chCol(x) !== us) push(rr * 8 + cc); }
-      if (t === 'K') { const e = us === 'w' ? 'w' : 'b', op = us === 'w' ? 'b' : 'w', rk = us === 'w' ? 60 : 4;
-        if (sq === rk && !chAtt(bd, rk, op)) {
-          if (st.cas[us === 'w' ? 'K' : 'k'] && bd[rk + 1] === '.' && bd[rk + 2] === '.' && bd[rk + 3] === (us === 'w' ? 'R' : 'r') && !chAtt(bd, rk + 1, op) && !chAtt(bd, rk + 2, op)) push(rk + 2, { cs: 1 });
-          if (st.cas[us === 'w' ? 'Q' : 'q'] && bd[rk - 1] === '.' && bd[rk - 2] === '.' && bd[rk - 3] === '.' && bd[rk - 4] === (us === 'w' ? 'R' : 'r') && !chAtt(bd, rk - 1, op) && !chAtt(bd, rk - 2, op)) push(rk - 2, { cs: 2 });
-        }
-      }
-    } else {
-      const ds = t === 'R' ? [[-1, 0], [1, 0], [0, -1], [0, 1]] : t === 'B' ? [[-1, -1], [-1, 1], [1, -1], [1, 1]] : chKG;
-      for (const [dr, dc] of ds) { let rr = r + dr, cc = c + dc; while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) { const x = bd[rr * 8 + cc]; if (x === '.') push(rr * 8 + cc); else { if (chCol(x) !== us) push(rr * 8 + cc); break; } rr += dr; cc += dc; } }
-    }
-  }
-  return mv;
-}
-function chApply(st, m, promo) {
-  const bd = st.bd.slice(), us = st.turn, p = bd[m.f];
-  let cap = bd[m.t] !== '.' || m.e; bd[m.t] = p; bd[m.f] = '.';
-  if (m.e) bd[m.t + (us === 'w' ? 8 : -8)] = '.';
-  if (m.p) { const pr = ['Q', 'R', 'B', 'N'].includes(promo) ? promo : 'Q'; bd[m.t] = us === 'w' ? pr : pr.toLowerCase(); }
-  if (m.cs === 1) { bd[m.t - 1] = bd[m.t + 1]; bd[m.t + 1] = '.'; }
-  if (m.cs === 2) { bd[m.t + 1] = bd[m.t - 2]; bd[m.t - 2] = '.'; }
-  const cas = Object.assign({}, st.cas);
-  if (p === 'K') { cas.K = 0; cas.Q = 0; } if (p === 'k') { cas.k = 0; cas.q = 0; }
-  for (const [sq, k] of [[63, 'K'], [56, 'Q'], [7, 'k'], [0, 'q']]) if (m.f === sq || m.t === sq) cas[k] = 0;
-  return { bd, turn: us === 'w' ? 'b' : 'w', cas, ep: m.dp ? (m.f + m.t) / 2 : -1, half: (p.toUpperCase() === 'P' || cap) ? 0 : st.half + 1, n: st.n + 1 };
-}
-function chLegal(st) {
-  const us = st.turn, op = us === 'w' ? 'b' : 'w', K = us === 'w' ? 'K' : 'k', out = [];
-  for (const m of chPseudo(st)) { const ns = chApply(st, m, 'Q'), ks = ns.bd.indexOf(K); if (ks >= 0 && !chAtt(ns.bd, ks, op)) out.push(m); }
   return out;
 }
-function chInCheck(st) { const K = st.turn === 'w' ? 'K' : 'k', ks = st.bd.indexOf(K); return ks >= 0 && chAtt(st.bd, ks, st.turn === 'w' ? 'b' : 'w'); }
-function chInsuf(bd) { const o = bd.filter(x => x !== '.' && x.toUpperCase() !== 'K'); return o.length === 0 || (o.length === 1 && 'NnBb'.includes(o[0])); }
+function dmDepth(bd, m, us) { // maior sequencia de capturas a partir deste salto
+  const b = bd.slice(); b[m.t] = b[m.f]; b[m.f] = '.'; b[m.cp] = 'x';
+  let best = 0; for (const n of dmJumps(b, m.t, us)) best = Math.max(best, dmDepth(b, n, us));
+  return 1 + best;
+}
+function chLegal(st) {
+  const us = st.turn, bd = st.bd, out = [];
+  let jumps = [];
+  if (st.cont >= 0) jumps = dmJumps(bd, st.cont, us);
+  else for (let q = 0; q < 64; q++) if (dmOwn(bd[q], us)) jumps.push(...dmJumps(bd, q, us));
+  if (jumps.length) { // lei da maioria: so as sequencias mais longas
+    const d = jumps.map(m => dmDepth(bd, m, us)), mx = Math.max(...d);
+    return jumps.filter((_, i) => d[i] === mx);
+  }
+  if (st.cont >= 0) return [];
+  for (let q = 0; q < 64; q++) {
+    const p = bd[q]; if (!dmOwn(p, us)) continue;
+    const r = q >> 3, c = q & 7;
+    if (p === 'K' || p === 'k') {
+      for (const [dr, dc] of DM_DIRS) { let rr = r + dr, cc = c + dc; while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && bd[rr * 8 + cc] === '.') { out.push({ f: q, t: rr * 8 + cc, cp: -1 }); rr += dr; cc += dc; } }
+    } else {
+      const dr = us === 'w' ? -1 : 1, rr = r + dr;
+      if (rr >= 0 && rr < 8) for (const dc of [-1, 1]) { const cc = c + dc; if (cc >= 0 && cc < 8 && bd[rr * 8 + cc] === '.') out.push({ f: q, t: rr * 8 + cc, cp: -1 }); }
+    }
+  }
+  return out;
+}
+function chApply(st, m) {
+  const bd = st.bd.slice(), us = st.turn, p = bd[m.f], wasMan = p === 'P' || p === 'p';
+  bd[m.t] = p; bd[m.f] = '.';
+  if (m.cp >= 0) {
+    bd[m.cp] = 'x';
+    if (dmJumps(bd, m.t, us).length) return { bd, turn: us, cont: m.t, half: 0, n: st.n + 1 };
+  }
+  for (let q = 0; q < 64; q++) if (bd[q] === 'x') bd[q] = '.';
+  const lastRow = us === 'w' ? 0 : 7;
+  if (wasMan && (m.t >> 3) === lastRow) bd[m.t] = us === 'w' ? 'K' : 'k';
+  const hadCap = m.cp >= 0 || st.cont >= 0;
+  return { bd, turn: us === 'w' ? 'b' : 'w', cont: -1, half: (wasMan || hadCap) ? 0 : st.half + 1, n: st.n + 1 };
+}
+function chInCheck() { return false; }
+function chInsuf() { return false; }
 const CH_TURN_MS = 180000;
 function chNewTable() { return { w: null, b: null, st: chNew(), status: 'wait', res: '', last: null, lm: [], tt: 0, ts: Date.now(), seq: 0 }; }
 function chRefresh(t) {
   t.lm = t.status === 'play' ? chLegal(t.st) : [];
   if (t.status === 'play') {
-    const chk = chInCheck(t.st);
-    if (!t.lm.length) { t.status = 'over'; t.res = chk ? (t.st.turn === 'w' ? 'b' : 'w') + '#' : '='; t.lm = []; }
-    else if (t.st.half >= 100 || chInsuf(t.st.bd)) { t.status = 'over'; t.res = '='; t.lm = []; }
+    if (!t.lm.length) { t.status = 'over'; t.res = (t.st.turn === 'w' ? 'b' : 'w') + '#'; t.lm = []; }
+    else if (t.st.half >= 40) { t.status = 'over'; t.res = '='; t.lm = []; }
   }
 }
 function chView(t, i) {
   const o = { t: 'cst', i, w: t.w ? t.w.p.name : null, b: t.b ? t.b.p.name : null, wi: t.w ? t.w.p.id : 0, bi: t.b ? t.b.p.id : 0, s: t.status, tn: t.st.turn, bd: t.st.bd.join(''), last: t.last, chk: t.status === 'play' && chInCheck(t.st) ? 1 : 0, res: t.res, n: t.st.n, tl: t.status === 'play' ? Math.max(0, Math.round((t.tt - Date.now()) / 1000)) : 0 };
-  o.lm = t.lm.map(m => m.f * 64 + m.t); return o;
+  o.lm = t.lm.map(m => m.f * 64 + m.t); o.ct = t.st.cont; return o;
 }
 function chPush(sh, i) { const raw = JSON.stringify(chView(sh.tb[i], i)); sh.pl.forEach((_, w) => { if (w.readyState === 1) { try { w.send(raw); } catch (_) { } } }); }
 function chTables(sh) { if (!sh.tb) sh.tb = [chNewTable(), chNewTable()]; return sh.tb; }
@@ -2311,6 +2319,91 @@ setInterval(() => {
       if (t.status === 'play' && now > t.tt) { t.status = 'over'; t.res = (t.st.turn === 'w' ? 'b' : 'w') + 't'; t.lm = []; chPush(sh, i); }
       else if (t.status === 'wait' && (t.w || t.b) && now - t.ts > 300000) { t.w = null; t.b = null; sh.tb[i] = chNewTable(); chPush(sh, i); } } }
   } catch (e) { console.error('chess', e && e.stack || e); }
+}, 1000);
+
+/* ===== DOMINÓ (mesa da praça · 2 jogadores · compra do monte) ===== */
+const DOM_TURN_MS = 90000;
+function dmShuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function dNew() {
+  const all = []; for (let a = 0; a <= 6; a++) for (let b = a; b <= 6; b++) all.push([a, b]);
+  dmShuffle(all); const hands = { w: all.slice(0, 7), b: all.slice(7, 14) }, yard = all.slice(14);
+  let best = -1, turn = 'w', bt = null;
+  for (const s of ['w', 'b']) for (const t of hands[s]) { const v = t[0] === t[1] ? 100 + t[0] : t[0] + t[1]; if (v > best) { best = v; turn = s; bt = t; } }
+  return { hands, yard, chain: [], l: -1, r: -1, turn, first: bt, passes: 0, n: 0 };
+}
+function dPlays(st, s) { // lista de {i, sd} legais para o lado s
+  const h = st.hands[s], out = [];
+  if (!st.chain.length) { h.forEach((t, i) => { if (!st.first || (t[0] === st.first[0] && t[1] === st.first[1])) out.push({ i, sd: 'l' }); }); return out; }
+  h.forEach((t, i) => { if (t[0] === st.l || t[1] === st.l) out.push({ i, sd: 'l' }); if (t[0] === st.r || t[1] === st.r) out.push({ i, sd: 'r' }); });
+  return out;
+}
+function dApply(st, s, i, sd) {
+  const t = st.hands[s].splice(i, 1)[0];
+  if (!st.chain.length) { st.chain.push([t[0], t[1]]); st.l = t[0]; st.r = t[1]; }
+  else if (sd === 'l') { const o = t[1] === st.l ? [t[0], t[1]] : [t[1], t[0]]; st.chain.unshift(o); st.l = o[0]; }
+  else { const o = t[0] === st.r ? [t[0], t[1]] : [t[1], t[0]]; st.chain.push(o); st.r = o[1]; }
+  st.passes = 0; st.n++; st.first = null; st.turn = s === 'w' ? 'b' : 'w';
+}
+function dPips(h) { return h.reduce((x, t) => x + t[0] + t[1], 0); }
+function dNewTable() { return { w: null, b: null, st: dNew(), status: 'wait', res: '', tt: 0, ts: Date.now() }; }
+function dCheck(t) {
+  if (t.status !== 'play') return;
+  const st = t.st;
+  for (const s of ['w', 'b']) if (!st.hands[s].length) { t.status = 'over'; t.res = s + '#'; return; }
+  if (st.passes >= 2) { t.status = 'over'; const a = dPips(st.hands.w), b = dPips(st.hands.b); t.res = a === b ? '=' : (a < b ? 'w$' : 'b$'); }
+}
+function dView(t, seat) {
+  const st = t.st, over = t.status === 'over', me = seat && t[seat] ? seat : null, o = seat === 'w' ? 'b' : 'w';
+  const v = { t: 'dst', w: t.w ? t.w.p.name : null, b: t.b ? t.b.p.name : null, wi: t.w ? t.w.p.id : 0, bi: t.b ? t.b.p.id : 0, s: t.status, tn: st.turn, ch: st.chain, l: st.l, r: st.r, yc: st.yard.length, res: t.res, n: st.n, tl: t.status === 'play' ? Math.max(0, Math.round((t.tt - Date.now()) / 1000)) : 0, wc: st.hands.w.length, bc: st.hands.b.length };
+  if (me) {
+    v.me = me; v.hd = st.hands[me];
+    if (t.status === 'play' && st.turn === me) { const pl = dPlays(st, me); v.lp = pl.map(x => [x.i, x.sd]); v.cd = (!pl.length && st.yard.length) ? 1 : 0; v.cp = (!pl.length && !st.yard.length) ? 1 : 0; }
+  }
+  if (over) v.oh = { w: st.hands.w, b: st.hands.b };
+  return v;
+}
+function dSeatOf(sh, ws) { const t = dTable(sh); if (t.w && t.w.ws === ws) return 'w'; if (t.b && t.b.ws === ws) return 'b'; return null; }
+function dTable(sh) { if (!sh.dt) sh.dt = dNewTable(); return sh.dt; }
+function dSendTo(sh, ws) { if (ws.readyState !== 1) return; try { ws.send(JSON.stringify(dView(dTable(sh), dSeatOf(sh, ws)))); } catch (_) { } }
+function dPush(sh) { sh.pl.forEach((_, w) => dSendTo(sh, w)); }
+function dLeave(sh, ws) {
+  const s = dSeatOf(sh, ws); if (!s) return; const t = dTable(sh);
+  if (t.status === 'play') { t.status = 'over'; t.res = (s === 'w' ? 'b' : 'w') + '!'; }
+  t[s] = null; if (!t.w && !t.b) sh.dt = dNewTable(); else if (t.status === 'wait') { t.st = dNew(); }
+  dPush(sh);
+}
+function dMsg(ws, h, m, now) {
+  const sh = h.sh, p = h.p, t = dTable(sh), seat = dSeatOf(sh, ws);
+  if (m.t === 'ds') {
+    const side = m.side === 'b' ? 'b' : 'w'; if (seat || t[side]) return; if (t.status === 'over' && (t.w || t.b)) return;
+    t[side] = { ws, p }; t.ts = now;
+    if (t.w && t.b) { t.status = 'play'; t.st = dNew(); t.res = ''; t.tt = now + DOM_TURN_MS; }
+    dPush(sh);
+  } else if (m.t === 'dl') { dLeave(sh, ws); }
+  else if (m.t === 'dp') {
+    if (!seat || t.status !== 'play' || t.st.turn !== seat) return;
+    const i = m.i | 0, sd = m.sd === 'r' ? 'r' : 'l', pl = dPlays(t.st, seat).find(x => x.i === i && x.sd === sd); if (!pl) return;
+    dApply(t.st, seat, i, sd); t.tt = now + DOM_TURN_MS; dCheck(t); dPush(sh);
+  } else if (m.t === 'dd') {
+    if (!seat || t.status !== 'play' || t.st.turn !== seat || dPlays(t.st, seat).length || !t.st.yard.length) return;
+    t.st.hands[seat].push(t.st.yard.pop()); t.tt = now + DOM_TURN_MS; dPush(sh);
+  } else if (m.t === 'dx') {
+    if (!seat || t.status !== 'play' || t.st.turn !== seat || dPlays(t.st, seat).length || t.st.yard.length) return;
+    t.st.passes++; t.st.turn = seat === 'w' ? 'b' : 'w'; t.tt = now + DOM_TURN_MS; dCheck(t); dPush(sh);
+  } else if (m.t === 'dr') {
+    if (!seat || t.status !== 'play') return; t.status = 'over'; t.res = (seat === 'w' ? 'b' : 'w') + '!'; dPush(sh);
+  } else if (m.t === 'dn') {
+    if (!seat || t.status !== 'over' || !t.w || !t.b) return;
+    const a = t.w; t.w = t.b; t.b = a; t.st = dNew(); t.res = ''; t.status = 'play'; t.tt = now + DOM_TURN_MS; dPush(sh);
+  }
+}
+setInterval(() => {
+  try {
+    const now = Date.now();
+    for (const sh of hubShards) { const t = sh.dt; if (!t) continue;
+      if (t.status === 'play' && now > t.tt) { t.status = 'over'; t.res = (t.st.turn === 'w' ? 'b' : 'w') + 't'; dPush(sh); }
+      else if (t.status === 'wait' && (t.w || t.b) && now - t.ts > 300000) { sh.dt = dNewTable(); dPush(sh); } }
+  } catch (e) { console.error('domino', e && e.stack || e); }
 }, 1000);
 
 // ===== LIMPEZA DE SALAS FANTASMA =====
@@ -2356,7 +2449,7 @@ wss.on('connection', ws => {
       if (['ms', 'msc', 'box', 'bp', 'bpc', 'lvr', 'lvc', 'rl', 'rls'].includes(m.t)) { misMsg(ws, m); return; }
       if (FR_T.includes(m.t)) { socMsg(ws, m); return; }
       if (m.t === 'bx') { chestMsg(ws, m); return; }
-      if (m.t === 'cs' || m.t === 'cl' || m.t === 'cm' || m.t === 'cr' || m.t === 'cn') { hubMsg(ws, m); return; }
+      if (m.t === 'cs' || m.t === 'cl' || m.t === 'cm' || m.t === 'cr' || m.t === 'cn' || m.t === 'ds' || m.t === 'dl' || m.t === 'dp' || m.t === 'dd' || m.t === 'dx' || m.t === 'dr' || m.t === 'dn') { hubMsg(ws, m); return; }
       if (m.t === 'hj' || m.t === 'hm' || m.t === 'he' || m.t === 'hs' || m.t === 'hc' || m.t === 'hf' || m.t === 'hi' || m.t === 'hg' || m.t === 'hl') { hubMsg(ws, m); return; }
       if (m.t === 'queue') { qJoin(ws, m); return; }
       if (m.t === 'unq') { qLeave(ws); return; }
