@@ -79,7 +79,7 @@ const server = http.createServer((req, res) => {
   if (c.br && /\bbr\b/.test(ae)) { h['Content-Encoding'] = 'br'; body = c.br; } else if (c.gz && /\bgzip\b/.test(ae)) { h['Content-Encoding'] = 'gzip'; body = c.gz; }
   h['Content-Length'] = body.length; res.writeHead(200, h); res.end(body);
 });
-const wss = new WebSocketServer({ server, maxPayload: 4096 });
+const wss = new WebSocketServer({ server, maxPayload: 4096, perMessageDeflate: false }); // sem compressao por mensagem: menos CPU e menos atraso
 
 const rooms = new Map();
 // ===================== CONTAS + RANQUEADO =====================
@@ -597,7 +597,6 @@ function msView(a) {
   const inv = (a.inv || []).map(i => CATBY.get(i)).filter(c => c && ['s', 'w', 'a'].includes(c.k)).map(c => ({ id: c.id, k: c.k, n: c.n, r: c.r, col: c.col || RCOL[c.r] || '#9aa6b8', shop: (BXBY.has(c.id) || c.nw) ? 0 : 1, g: c.g || '', exp: (c.tmp || (a.tmp || {})[c.id]) ? ((a.tmp || {})[c.id] || 0) : 0, perm: c.tmp && !(a.tmp || {})[c.id] ? 1 : 0 }));
   return { t: 'ms', coins: a.coins | 0, day: m.d, list, bonus: { c: MIS_BONUS, d: m.b ? 1 : 0, ok: MIS.every(x => (m.p[x[0]] || 0) >= x[2]) ? 1 : 0 }, boxes: BOXES.map(b => ({ id: b.id, n: b.n, p: b.p, pm: b.pm, t: b.t, ex: b.ex || 0, exl: b.ex ? CAT_EX().map(id => { const c = CATBY.get(id); return c ? { id, n: c.n, r: 'LENDÁRIO', k: 'w', col: /vazio/.test(id) ? '#ff2a55' : /hemo/.test(id) ? '#ff1230' : '#2a8bff' } : null; }).filter(Boolean) : undefined, np: boxPool(), ap: b.ap || 0, la: b.la || 0, li: b.la ? LA_IDS.map(id => { const c = CATBY.get(id); return c ? { id, n: c.n, r: 'LENDÁRIO', k: 'a', col: c.col || '#ffb020' } : null; }).filter(Boolean) : undefined, cr: b.cr, ai: b.ai ? b.ai.map(id => { const c = CATBY.get(id); return c ? { id, n: c.n, r: c.r, k: 'a', col: c.col } : null; }).filter(Boolean) : undefined })), wk: (a.ac && a.ac.wk) || {}, bxi: BX.map(c => ({ id: c.id, k: c.k, n: c.n, r: c.r, col: c.col })), items: inv, eq: eqView(a), next: Date.parse(m.d + 'T03:00:00Z') + 86400e3 };
 }
-const pcOf = (b, q) => (b.pcx && b.pcx[q.id] !== undefined) ? b.pcx[q.id] : q.pc;
 const CAT_EX = () => CAT.filter(c => /^w_(dragao|vazio|hemo)/.test(c[0] || c.id)).map(c => c.id || c[0]);
 function boxPool() { const r = { 'COMUM': 0, 'RARO': 0, 'ÉPICO': 0, 'LENDÁRIO': 0 }; for (const c of BX) if (r[c.r] !== undefined) r[c.r]++; return r; }
 function openBox(a, bid) {
@@ -2386,7 +2385,6 @@ function chApply(st, m) {
   return { bd, turn: us === 'w' ? 'b' : 'w', cont: -1, half: (wasMan || hadCap) ? 0 : st.half + 1, n: st.n + 1 };
 }
 function chInCheck() { return false; }
-function chInsuf() { return false; }
 const CH_TURN_MS = 180000;
 function chNewTable() { return { w: null, b: null, st: chNew(), status: 'wait', res: '', last: null, lm: [], tt: 0, ts: Date.now(), seq: 0 }; }
 function chRefresh(t) {
@@ -2555,6 +2553,7 @@ function chestMsg(ws, m) {
 }
 
 wss.on('connection', ws => {
+  try { ws._socket.setNoDelay(true); ws._socket.setKeepAlive(true, 20000); } catch (_) { } // envia na hora (ping menor)
   ws.isAlive = true; let pl = null;
   ws.on('pong', () => { ws.isAlive = true; });
   ws.on('message', raw => { try { onWsMsg(raw); } catch (e) { console.error('ws', e && e.stack || e); } });
