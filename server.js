@@ -1156,7 +1156,7 @@ const BOTS_ON = process.env.BOTS_OFF !== '1', BOT_WAIT = 20; // segundos na fila
 
 // ===== MODO BOMBA =====
 const BSITES = [{ x: 1.5, z: -15, r: 8 }, { x: 1.5, z: 63, r: 8 }, { x: 1.5, z: -63, r: 8 }];
-const BOMB_BLAST = 11; // quem estiver a ate 11 m da bomba quando ela explode morre na hora
+const BOMB_BLAST = 16; // quem estiver a ate 11 m da bomba quando ela explode morre na hora
 const BOMB_PLANT = 3.5, BOMB_TIME = 35, BOMB_DEF = 7;
 const NAV = { w: 44, h: 52, ox: -66, oz: -78, cs: 3, g: null, gc: [], cache: new Map() };
 function navInit() {
