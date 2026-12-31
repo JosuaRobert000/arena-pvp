@@ -14,7 +14,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 const sgFall = d => d <= 7 ? 1 : d >= 32 ? .3 : 1 - .7 * (d - 7) / 25;
 const WP = { gpist: { dmg: 20, hd: 34, rate: .075 }, rambo: { dmg: 16, hd: 26, rate: .07 }, m4: { dmg: 27, hd: 37, rate: .09 }, g3: { dmg: 30, hd: 39, rate: .13 }, ak: { dmg: 30, hd: 33, rate: .105 }, sg: { dmg: 12.5, hd: 19, rate: .75, pel: 9 }, ump: { dmg: 19, hd: 26, rate: .075 }, g18: { dmg: 16, hd: 25, rate: .078 }, fal: { dmg: 30, hd: 43, rate: .15 }, deagle: { dmg: 55, hd: 100, rate: .4 }, awp: { dmg: 130, hd: 250, rate: 1.45 }, knife: { dmg: 35, hd: 35, rate: .45 } };
 const DRUMS = [[-24.5, -1.5], [24.5, 1.5], [-11, -8.5], [11, 8.5], [2, -12.5], [-2, 12.5], [-26, 12], [26, -12], [10.7, -4.2], [-10.7, 4.2], [10.7, -3.2], [-10.7, 3.2], [-42.5, -14.4], [42.5, 14.4], [-9.5, -30.5], [9.5, 30.5], [-34, 5.5], [34, -5.5]]; // posicoes iniciais dos tambores (mesma ordem do cliente)
-const ROUND_TIME = 100, WINS = 5, HALF = 4, BETWEEN = 3500, OVER_WAIT = 15000, MAX_PER_TEAM = 5;
+const ROUND_TIME = 110, WINS = 5, HALF = 4, BETWEEN = 3500, OVER_WAIT = 15000, MAX_PER_TEAM = 5;
 // ===== ECONOMIA (modo bomba) =====
 const ECO = { start: 800, win: 2500, loss: [1500, 2000, 2400], kill: 150, plant: 250, defuse: 250, lossPlant: 300, max: 6000, buyT: 20, smoke: 300 }; // equilibrado: perdedor recebe mais a cada derrota seguida, vencedor nao acumula demais (max 7000)
 const PRICE = { g18: 200, gpist: 0, deagle: 600, ump: 1000, sg: 1300, g3: 1800, fal: 2000, ak: 2400, m4: 2650, awp: 4600, va50: 450, va100: 850 }; const VEST = { va50: 50, va100: 100 };
@@ -88,8 +88,8 @@ const GOOGLE_ID = process.env.GOOGLE_CLIENT_ID || '';
 const TIERS = [[0, 'BRONZE'], [200, 'PRATA'], [400, 'OURO'], [600, 'PLATINA'], [900, 'DIAMANTE'], [1200, 'RUBI'], [1600, 'ESMERALDA'], [2100, 'MAIOR CAMPEÃO 👺']];
 const PR_START = 100, LEAVE_PEN = 25;
 // zona que fecha: começa grande no centro e fecha até um ponto sorteado (simétrico no mapa)
-const HERO_CD = [8, 18, 25, 16, 0, 40, 30, 22, 25, 30]; // recarga da habilidade (s) por personagem: 0 Vulto, 1 Muralha, 2 Curandeiro, 3 Caçador
-const FIRE_R = 3.2, FIRE_DMG = 8, FIRE_T = 7; // molotov: raio (m), dano por tick de 0,5 s, duração (s)
+const HERO_CD = [8, 18, 45, 16, 0, 40, 30, 22, 25, 30]; // recarga da habilidade (s) por personagem: 0 Vulto, 1 Muralha, 2 Curandeiro, 3 Caçador
+const FIRE_R = 4.4, FIRE_DMG = 8, FIRE_T = 7; // molotov: raio (m), dano por tick de 0,5 s, duração (s)
 let DB = { acc: {}, nextAcc: 1 };
 try { DB = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (_) { }
 const byName = new Map(), byTok = new Map(), byGid = new Map();
@@ -1157,7 +1157,7 @@ const BOTS_ON = process.env.BOTS_OFF !== '1', BOT_WAIT = 20; // segundos na fila
 // ===== MODO BOMBA =====
 const BSITES = [{ x: 1.5, z: -15, r: 8 }, { x: 1.5, z: 63, r: 8 }, { x: 1.5, z: -63, r: 8 }];
 const BOMB_BLAST = 11; // quem estiver a ate 11 m da bomba quando ela explode morre na hora
-const BOMB_PLANT = 4, BOMB_TIME = 40, BOMB_DEF = 5;
+const BOMB_PLANT = 3.5, BOMB_TIME = 35, BOMB_DEF = 7;
 const NAV = { w: 44, h: 52, ox: -66, oz: -78, cs: 3, g: null, gc: [], cache: new Map() };
 function navInit() {
   if (NAV.g) return; const W = WALLS[3], g = new Uint8Array(NAV.w * NAV.h); const isG = new Set(GATES3.map(q => q.i));
@@ -1268,8 +1268,7 @@ class Room {
     if (B.st === 'planted') {
       B.tm -= dt; let d = null;
       for (const q of P) if (q.in && q.alive && q.team !== this.atk && hold(q) && Math.hypot(q.x - B.x, q.z - B.z) < 2.6) { d = q; break; }
-      if (d) { B.dp += dt * ((d.h | 0) === 5 ? 2 : 1); if (now - B.lp > 250) { B.lp = now; this.all({ t: 'bomb', k: 'prog', a: 'defuse', p: +(B.dp / BOMB_DEF).toFixed(2), id: d.id }); } if (B.dp >= BOMB_DEF) { B.st = 'defused'; d.money = Math.min(ECO.max, (d.money | 0) + ECO.defuse); this.send(d, { t: 'eco', m: d.money, d: ECO.defuse }); this.all({ t: 'bomb', k: 'defused' }); this.endRound(1 - this.atk, 'defuse'); return; } }
-      else if (B.dp > 0) { B.dp = 0; this.all({ t: 'bomb', k: 'prog', a: 'defuse', p: 0, id: 0 }); }
+      if (d) { B.dp += dt * ((d.h | 0) === 5 ? 2 : 1); if (now - B.lp > 250) { B.lp = now; this.all({ t: 'bomb', k: 'prog', a: 'defuse', p: +(B.dp / BOMB_DEF).toFixed(2), id: d.id }); } if (B.dp >= BOMB_DEF) { B.st = 'defused'; d.money = Math.min(ECO.max, (d.money | 0) + ECO.defuse); this.send(d, { t: 'eco', m: d.money, d: ECO.defuse }); this.all({ t: 'bomb', k: 'defused' }); this.endRound(1 - this.atk, 'defuse'); return; } } else if (B.dp > 0) { B.dp = 0; this.all({ t: 'bomb', k: 'prog', a: 'defuse', p: 0, id: 0 }); }
       if (B.tm <= 0) { B.st = 'boom'; this.all({ t: 'bomb', k: 'boom', x: B.x, z: B.z, r: BOMB_BLAST }); for (const q of P) if (q.in && q.alive && Math.hypot(q.x - B.x, q.z - B.z) <= BOMB_BLAST) { q.hp = 0; q.alive = false; q.d++; this.all({ t: 'dmg', v: q.id, k: 0, amt: 0, hp: 0, ar: 0, kn: 0, hd: 0, bm: 1 }); } this.endRound(this.atk, 'boom'); }
     }
   }
@@ -1502,7 +1501,7 @@ class Room {
       p.in = p.ready;
       if (!p.in) continue;
       this.ecoLoad(p); if (p.bot) this.ecoBotBuy(p);
-      p.alive = true; p.hp = 160; p.ar = p.keep ? Math.max(0, Math.min(100, p.arK | 0)) : 0; if (p.bot) this.botVest(p); p.kn = 0; p.lastT = Date.now();
+      p.alive = true; p.hp = 160; p.ar = 0; if (p.bot) this.botVest(p); p.kn = 0; p.lastT = Date.now();
       if (p.rbM) { p.rbM = 0; p.w = p.w0 || 'm4'; } p.w = p.w1 || p.w2 || 'g18'; p.un = (p.w1 || p.w2) ? 0 : 1; p.sh = 0; p.shU = 0; p.fort = 0; p.inv = 0; p.cdS = 0; p.mnC = 3; p.mnT = 0; p.fg = 0; p.fQ = []; p.uc = (p.h | 0) === 4 ? 0 : 30; p.dashU = 0; p.regT = 0;
       const isAt = (p.team | 0) === (this.atk | 0); p.x = isAt ? -60.5 : 55; p.z = -6 + (p.slot % 5) * 3; p.y = 0; p.yw = isAt ? Math.PI / 2 : -Math.PI / 2; p.bh = 0; p.pt = .1;
       sp[p.id] = { x: p.x, z: p.z, yw: p.yw };
@@ -1782,14 +1781,12 @@ class Room {
       z.next = now + 500;
       const o = this.players.get(z.o);
       for (const v of this.players.values()) {
-        if (!v.in || !v.alive || v.team === z.team || v.y > 1.8) continue;
+        if (!v.in || !v.alive || v.y > 1.8) continue; const ff = !o || v.team === o.team;
         if (Math.hypot(v.x - z.x, v.z - z.z) > FIRE_R) continue;
         let amt = this.mod(v, FIRE_DMG, now); const raw = amt;
         if (v.ar > 0) { const a = Math.min(v.ar, amt * .5); v.ar -= a; amt -= a; }
-        if (o) o.dm = (o.dm || 0) + Math.max(0, Math.min(raw, v.hp));
-        v.hp -= amt; this.rec(v, o);
-        const out = { t: 'dmg', v: v.id, k: o ? o.id : 0, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: 0, fr: 1 };
-        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o) { o.k++; this.kmon(o, v); mis(o, 'k'); if (o.acct) { acAdd(o.acct, 'kl'); killTrack(o); } this.asst(v, o); o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; } }
+        if (o && !ff) o.dm = (o.dm || 0) + Math.max(0, Math.min(raw, v.hp)); v.hp -= amt; if (!ff) this.rec(v, o); const out = { t: 'dmg', v: v.id, k: (o && !ff) ? o.id : 0, amt: raw, hp: Math.max(0, Math.round(v.hp * 10) / 10), ar: Math.round(v.ar * 10) / 10, kn: 0, fr: 1 };
+        if (v.hp <= 0) { v.hp = 0; v.alive = false; v.d++; out.hp = 0; if (o && !ff) { o.k++; this.kmon(o, v); mis(o, 'k'); if (o.acct) { acAdd(o.acct, 'kl'); killTrack(o); } this.asst(v, o); o.ar = Math.min(100, o.ar + 12); out.kar = o.ar; } }
         this.all(out);
         if (!v.alive) { this.sendRoster(); this.check(); if (this.phase !== 'live') return; }
       }
@@ -2574,9 +2571,9 @@ wss.on('connection', ws => {
       if (m.t === 'queue') { qJoin(ws, m); return; }
       if (m.t === 'unq') { qLeave(ws); return; }
       if (m.t === 'rooms') {
-        const nowR = Date.now(), alive = q => q.bot || (q.ws && q.ws.readyState === 1 && nowR - (q.ws.lr || nowR) < 15000);
+        const nowR = Date.now(), alive = q => q.bot || (q.ws && q.ws.readyState === 1 && nowR - (q.ws.lr || nowR) < 20000);
         for (const r0 of [...rooms.values()]) { if (r0.ranked) continue; const ps = [...r0.players.values()]; if (ps.length && !ps.some(q => !q.bot && alive(q))) { for (const q of ps) { if (!q.bot && q.ws) { try { q.ws.terminate(); } catch (_) { } } } try { r0.dropBots(); r0.stop(); } catch (_) { } rooms.delete(r0.code); } }
-        const list = [...rooms.values()].filter(r => r.players.size && !r.ranked).map(r => ({ code: r.code, n: r.players.size, ph: r.phase === 'lobby' ? 0 : 1, sc: r.sc })).sort((a, b) => b.n - a.n).slice(0, 12);
+        const list = [...rooms.values()].filter(r => r.players.size && !r.ranked && [...r.players.values()].some(q => !q.bot && q.ws && q.ws.readyState === 1)).map(r => ({ code: r.code, n: r.players.size, ph: r.phase === 'lobby' ? 0 : 1, sc: r.sc })).sort((a, b) => b.n - a.n).slice(0, 12);
         const ids = new Set(socks.keys()); let on = 0; rooms.forEach(r => { r.players.forEach(p => { if (p.acct) ids.add(p.acct.id); else on++; }); }); on += ids.size;
         if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'rooms', list, on, qn: queue.length, rn: rooms.size })); return;
       }
